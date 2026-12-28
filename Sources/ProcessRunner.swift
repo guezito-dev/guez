@@ -11,23 +11,31 @@ struct ProcessResult {
 
     var firstErrorLine: String {
         if let launchError { return launchError }
-        if timedOut { return "délai dépassé" }
+        if timedOut { return T("délai dépassé", "timed out") }
         let lines = stderr
             .split(whereSeparator: { $0 == "\n" || $0 == "\r" })
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-        return lines.first ?? "code de sortie \(exitCode)"
+        return lines.first ?? T("code de sortie \(exitCode)", "exit code \(exitCode)")
     }
 }
 
 private final class DataBox {
     private let lock = NSLock()
+    private let limit: Int
     private var data = Data()
+
+    init(limit: Int) {
+        self.limit = limit
+    }
 
     func append(_ chunk: Data) {
         guard !chunk.isEmpty else { return }
         lock.lock()
-        data.append(chunk)
+        let remaining = limit - data.count
+        if remaining > 0 {
+            data.append(chunk.prefix(remaining))
+        }
         lock.unlock()
     }
 
@@ -39,31 +47,31 @@ private final class DataBox {
 }
 
 enum ProcessRunner {
-    /// Environnement minimal pour les CLI enfants : on ne transmet pas les variables
-    /// de session OpenCode (OPENCODE_*, PWD, OLDPWD) qui poussent opencode-cli à scanner
-    /// des volumes réseau et dossiers protégés, ce qui déclenche des demandes TCC attribuées à guez.
+    /// Minimal environment for child CLIs: OpenCode session variables
+    /// (OPENCODE_*, PWD, OLDPWD) are not passed because they make opencode-cli scan
+    /// network volumes and protected folders, triggering TCC prompts attributed to guez.
     static func childEnvironment(from parent: [String: String],
                                  home: String,
                                  workingDirectory: String,
                                  overrides: [String: String]? = nil,
+                                 allowedEnvPrefixes: [String] = [],
                                  includePasswordManagerEnv: Bool = false) -> [String: String] {
         var env: [String: String] = [:]
         let keep = ["HOME", "USER", "LOGNAME", "TMPDIR", "SHELL", "LANG", "LC_ALL", "LC_CTYPE", "TERM",
-                    "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "SSH_AUTH_SOCK"]
+                    "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"]
         for key in keep {
             if let value = parent[key] { env[key] = value }
         }
-        // Variables d'authentification des CLI uniquement, sans les variables de session OpenCode.
-        let cliPrefixes = ["GROK_", "XAI_", "OPENROUTER_", "ROUTERPLUS_"]
-        for (key, value) in parent where cliPrefixes.contains(where: { key.hasPrefix($0) }) {
+        // Only the auth variables explicitly allowed for this child are passed.
+        for (key, value) in parent where allowedEnvPrefixes.contains(where: { key.hasPrefix($0) }) {
             env[key] = value
         }
-        // Les variables des gestionnaires de mots de passe ne sont transmises qu'aux commandes
-        // externes configurées par l'utilisateur, jamais aux CLI des fournisseurs.
+        // Password manager variables are passed only to user-configured
+        // external commands, never to provider CLIs.
         if includePasswordManagerEnv {
             let pmPrefixes = ["OP_", "BW_", "PASSWORD_STORE_", "KEEPASSXC_", "RBW_", "GOPASS_",
                               "PROTON_PASS_", "PASS_", "VAULT_"]
-            let pmKeys: Set<String> = ["GNUPGHOME", "GPG_TTY"]
+            let pmKeys: Set<String> = ["GNUPGHOME", "GPG_TTY", "SSH_AUTH_SOCK"]
             for (key, value) in parent where pmKeys.contains(key) || pmPrefixes.contains(where: { key.hasPrefix($0) }) {
                 env[key] = value
             }
@@ -82,17 +90,18 @@ enum ProcessRunner {
                     arguments: [String],
                     environment: [String: String]? = nil,
                     timeout: TimeInterval = 20,
+                    allowedEnvPrefixes: [String] = [],
                     includePasswordManagerEnv: Bool = false) -> ProcessResult {
         guard FileManager.default.isExecutableFile(atPath: executable) else {
             return ProcessResult(exitCode: -1, stdout: "", stderr: "",
-                                 timedOut: false, launchError: "exécutable introuvable")
+                                 timedOut: false, launchError: T("exécutable introuvable", "executable not found"))
         }
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
-        // Répertoire de travail local et neutre : ne jamais hériter d'un dossier situé sur un volume réseau,
-        // ni de la racine ou du dossier personnel, où opencode-cli énumère /Library et /Volumes.
+        // Local, neutral working directory: never inherit a network volume folder,
+        // root or home folder, where opencode-cli scans /Library and /Volumes.
         try? AppPaths.ensureSupportDirectory()
         let workingDirectory = AppPaths.supportDirectory.path
         process.currentDirectoryURL = URL(fileURLWithPath: workingDirectory)
@@ -100,6 +109,7 @@ enum ProcessRunner {
         let home = NSHomeDirectory()
         process.environment = childEnvironment(from: ProcessInfo.processInfo.environment, home: home,
                                                workingDirectory: workingDirectory, overrides: environment,
+                                               allowedEnvPrefixes: allowedEnvPrefixes,
                                                includePasswordManagerEnv: includePasswordManagerEnv)
 
         let outPipe = Pipe()
@@ -108,8 +118,8 @@ enum ProcessRunner {
         process.standardError = errPipe
         process.standardInput = FileHandle.nullDevice
 
-        let outBox = DataBox()
-        let errBox = DataBox()
+        let outBox = DataBox(limit: 2 * 1024 * 1024)
+        let errBox = DataBox(limit: 256 * 1024)
         outPipe.fileHandleForReading.readabilityHandler = { handle in
             let chunk = handle.availableData
             if chunk.isEmpty {
@@ -149,8 +159,8 @@ enum ProcessRunner {
             }
         }
 
-        // Laisse aux handlers le temps de vider les tubes, sans attendre un EOF
-        // qu'un processus enfant pourrait retenir.
+        // Give handlers time to drain the pipes without waiting for EOF
+        // that a child process might hold open.
         Thread.sleep(forTimeInterval: 0.15)
         outPipe.fileHandleForReading.readabilityHandler = nil
         errPipe.fileHandleForReading.readabilityHandler = nil
@@ -175,7 +185,7 @@ enum ProcessRunner {
         if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             return object
         }
-        // Certains CLI préfixent la sortie JSON par des lignes de log : on tente la première accolade.
+        // Some CLIs prefix JSON output with log lines: try from the first brace.
         if let start = cleaned.firstIndex(of: "{"), let end = cleaned.lastIndex(of: "}"), start < end {
             let slice = String(cleaned[start...end])
             if let data = slice.data(using: .utf8),

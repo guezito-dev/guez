@@ -16,7 +16,7 @@ enum Formatting {
         return calendar
     }
 
-    // MARK: Pourcentages
+    // MARK: Percentages
 
     static func clampPercent(_ value: Double) -> Double {
         if value.isNaN || value.isInfinite { return 0 }
@@ -27,12 +27,12 @@ enum Formatting {
         Int(clampPercent(value).rounded())
     }
 
-    /// Format compact pour la barre des menus : « 93% ».
+    /// Compact menu bar format: "93%".
     static func barPercent(_ value: Double) -> String {
         "\(roundedInt(value))%"
     }
 
-    /// Format lisible : « 93 % » en français, « 93% » en anglais.
+    /// Readable format: "93%" in English, "93 %" in French.
     static func intPercent(_ value: Double) -> String {
         L10n.shared.language == .fr ? "\(roundedInt(value)) %" : "\(roundedInt(value))%"
     }
@@ -46,9 +46,9 @@ enum Formatting {
         value.isFinite ? value : 0
     }
 
-    // MARK: Montants
+    // MARK: Amounts
 
-    /// Format dollars : « $15,24 » en français, « $15.24 » en anglais.
+    /// Dollar format: "$15.24" in English, "$15,24" in French.
     static func usd(_ value: Double, digits: Int = 2) -> String {
         let formatter = NumberFormatter()
         formatter.locale = currentLocale
@@ -144,7 +144,7 @@ enum Formatting {
           "resets \(resetRelative(date, now: now)) · \(resetAbsolute(date, relativeTo: now))")
     }
 
-    /// « à 22:58 », « hier à 22:58 » ou « le 26 déc. à 22:58 ».
+    /// "at 22:58", "yesterday at 22:58" or "Dec 26 at 22:58".
     static func updatedText(_ date: Date, now: Date = Date()) -> String {
         let calendar = Calendar.current
         let time = timeOnly(date)
@@ -176,9 +176,9 @@ enum Formatting {
         return "\(day)\(suffix)"
     }
 
-    // MARK: Cycle RouterPlus
+    // MARK: RouterPlus cycle
 
-    /// Début et fin du cycle mensuel du Pass, à 00:00 UTC, avec un jour d'ancrage de 1 à 28.
+    /// Start and end of the monthly Pass cycle at 00:00 UTC, anchored on day 1 to 28.
     static func passCycle(anchorDay: Int, now: Date = Date()) -> (start: Date, end: Date) {
         let calendar = utcCalendar
         let day = min(28, max(1, anchorDay))
@@ -194,7 +194,7 @@ enum Formatting {
         return (start, end)
     }
 
-    // MARK: Tarif RouterPlus Pass
+    // MARK: RouterPlus Pass pricing
 
     static let passInputRatePerMillion = 0.30
     static let passCachedInputRatePerMillion = 0.006

@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - Fournisseurs
+// MARK: - Providers
 
 enum ProviderID: String, Codable, CaseIterable, Identifiable {
     case openCodeGo = "opencode-go"
@@ -19,7 +19,7 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// Nom court pour l'infobulle de survol.
+    /// Short name for the hover panel.
     var shortName: String {
         switch self {
         case .openCodeGo: return "OpenCode Go"
@@ -64,7 +64,7 @@ enum HealthLevel: String, Codable, Equatable {
     case unknown
 }
 
-// MARK: - Mesures
+// MARK: - Readings
 
 struct Meter: Codable, Identifiable, Equatable {
     var id: String
@@ -107,12 +107,6 @@ struct ProviderReading: Codable, Equatable {
 
     var hasData: Bool { updatedAt != nil }
 
-    func withError(_ message: String) -> ProviderReading {
-        var copy = self
-        copy.error = message
-        return copy
-    }
-
     func clearedError() -> ProviderReading {
         var copy = self
         copy.error = nil
@@ -120,7 +114,7 @@ struct ProviderReading: Codable, Equatable {
     }
 }
 
-// MARK: - Barre des menus
+// MARK: - Menu bar
 
 struct BarSegment: Equatable {
     var provider: ProviderID?
@@ -145,11 +139,9 @@ struct MenuBarSnapshot: Equatable {
         case .unknown: return "#8E8E88"
         }
     }
-
-    func color(for level: HealthLevel) -> String { colorHex(for: level) }
 }
 
-// MARK: - Niveau de santé
+// MARK: - Health level
 
 enum HealthRules {
     static func level(remainingPercent: Double?, limited: Bool, config: AppConfig) -> HealthLevel {
@@ -166,7 +158,7 @@ enum HealthRules {
     }
 }
 
-// MARK: - Construction de la barre
+// MARK: - Bar builder
 
 enum BarBuilder {
     static func sanitizedBadge(_ raw: String, fallback: String) -> String {
@@ -187,7 +179,6 @@ enum BarBuilder {
         var result: [BarSegment] = []
         var knownCount = 0
         var errorCount = 0
-        var hiddenByFilter = 0
 
         for provider in enabled {
             guard let reading = readings[provider.id] else {
@@ -209,16 +200,13 @@ enum BarBuilder {
             knownCount += 1
 
             guard let remaining = reading.remainingPercent else {
-                if config.filterEnabled {
-                    hiddenByFilter += 1
-                } else {
+                if !config.filterEnabled {
                     result.append(BarSegment(provider: provider.id, text: "--", level: .unknown))
                 }
                 continue
             }
 
             if config.filterEnabled && remaining > Double(config.filterMaxRemaining) {
-                hiddenByFilter += 1
                 continue
             }
 
@@ -241,11 +229,10 @@ enum BarBuilder {
             return [BarSegment(provider: nil, text: T("Forfaits", "Plans"), level: .unknown)]
         }
 
-        _ = hiddenByFilter
         return result
     }
 
-    /// Texte de diagnostic : « GO 0%  ·  RP 96% ».
+    /// Diagnostic text: "GO 0%  ·  RP 96%".
     static func plainText(_ segments: [BarSegment], separator: SeparatorStyle) -> String {
         segments.map { segment in
             if let provider = segment.provider {
@@ -255,7 +242,7 @@ enum BarBuilder {
         }.joined(separator: separator.text)
     }
 
-    /// Infobulle de la barre : une ligne par forfait affiché, lisible d'un coup d'œil.
+    /// Bar tooltip: one line per displayed plan, readable at a glance.
     static func tooltip(config: AppConfig, readings: [ProviderID: ProviderReading], segments: [BarSegment], updatedAt: Date? = nil) -> String {
         var lines: [String] = []
         if let updatedAt {

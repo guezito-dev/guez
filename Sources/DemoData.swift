@@ -1,7 +1,7 @@
 import Foundation
 
-/// Données de démonstration déterministes pour les captures, la vidéo et les tests visuels.
-/// Aucune requête réseau, aucun accès au Trousseau, aucun fichier utilisateur.
+/// Deterministic demo data for snapshots, video and visual tests.
+/// No network requests, no Keychain access, no user files.
 enum DemoData {
     static let updatedAt: Date = {
         let formatter = ISO8601DateFormatter()

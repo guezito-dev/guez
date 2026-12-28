@@ -3,7 +3,7 @@ import SwiftUI
 import Combine
 import ServiceManagement
 
-// MARK: - Titre attribué de la barre
+// MARK: - Menu bar title
 
 enum BarTitleRenderer {
     static let fontSize: CGFloat = 13.5
@@ -11,7 +11,7 @@ enum BarTitleRenderer {
     static let compactIconSize: CGFloat = 18
 
     static func baseFont() -> NSFont {
-        // Rubik ExtraBold : la graisse la plus grasse de la famille.
+        // Rubik ExtraBold: heaviest weight in the family.
         NSFont.rubik(fontSize, .extraBold)
     }
 
@@ -53,7 +53,7 @@ enum BarTitleRenderer {
         return result
     }
 
-    /// Niveau le plus grave des segments, pour teinter l'icône unique de la barre compacte.
+    /// Worst segment level, used to tint the single compact bar icon.
     static func worstLevel(_ segments: [BarSegment]) -> HealthLevel {
         if segments.contains(where: { $0.level == .critical }) { return .critical }
         if segments.contains(where: { $0.level == .warning }) { return .warning }
@@ -61,7 +61,7 @@ enum BarTitleRenderer {
         return .ok
     }
 
-    /// Barre compacte : une seule marque guez, teintée selon le niveau le plus grave.
+    /// Compact bar: a single guez mark tinted by the worst level.
     static func compactAttributedTitle(snapshot: MenuBarSnapshot) -> NSAttributedString {
         let level = worstLevel(snapshot.segments)
         let color = NSColor(hex: snapshot.colorHex(for: level), fallback: GuezPalette.nsCream)
@@ -75,7 +75,7 @@ enum BarTitleRenderer {
     }
 }
 
-// MARK: - Infobulle flottante de la barre
+// MARK: - Hover panel
 
 @MainActor
 final class HoverPanelController {
@@ -142,7 +142,7 @@ final class HoverPanelController {
     }
 }
 
-// MARK: - Panneau du popover (rectangle, sans coins arrondis)
+// MARK: - Popover panel (square corners)
 
 @MainActor
 final class PopoverPanel: NSPanel {
@@ -165,7 +165,7 @@ enum PopoverPlacement {
     static let gap: CGFloat = 4
     static let margin: CGFloat = 6
 
-    /// Rectangle sous l'élément de la barre, aligné à droite, borné à la zone visible de l'écran.
+    /// Rectangle below the menu bar item, right-aligned, clamped to the visible screen.
     static func frame(contentSize: CGSize, buttonRect: NSRect, visibleFrame: NSRect) -> NSRect {
         let width = contentSize.width
         let height = contentSize.height
@@ -274,8 +274,8 @@ final class PopoverPanelController: NSObject, NSWindowDelegate {
 
     private func installMonitors() {
         removeMonitors()
-        // Moniteur local uniquement (Échap) : aucun moniteur global, donc aucune demande
-        // d'autorisation « surveillance des entrées » (kTCCServiceListenEvent).
+        // Local monitor only (Escape): no global monitor, so no
+        // "input monitoring" permission prompt (kTCCServiceListenEvent).
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
             guard let self else { return event }
             if event.keyCode == 53 {
@@ -294,8 +294,8 @@ final class PopoverPanelController: NSObject, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        // Un clic sur l'élément de la barre fait perdre la clé au panneau juste avant
-        // l'action de bascule : on laisse alors l'action fermer le panneau, sans le rouvrir.
+        // Clicking the menu bar item makes the panel lose key just before
+        // the toggle action: let the action close the panel without reopening it.
         if anchorRect.contains(NSEvent.mouseLocation) { return }
         hide()
     }
@@ -305,7 +305,7 @@ final class PopoverPanelController: NSObject, NSWindowDelegate {
     }
 }
 
-// MARK: - Barre de menus
+// MARK: - Menu bar
 
 @MainActor
 final class StatusBarController: NSResponder {
@@ -421,7 +421,7 @@ final class StatusBarController: NSResponder {
         } else {
             button.attributedTitle = BarTitleRenderer.attributedTitle(snapshot: snapshot)
         }
-        // Plus d'infobulle native brute : le survol affiche toujours le panneau stylé.
+        // No raw native tooltip: hover always shows the styled panel.
         button.toolTip = nil
         button.setAccessibilityLabel(snapshot.accessibilityLabel)
         if hoverPanel.isVisible {
@@ -485,10 +485,10 @@ final class StatusBarController: NSResponder {
     }
 }
 
-// MARK: - Placement des fenêtres
+// MARK: - Window placement
 
 enum WindowPlacement {
-    /// Centre une fenêtre dans la zone visible de l'écran (hors barre des menus et Dock).
+    /// Centers a window in the visible screen area (excluding menu bar and Dock).
     static func centered(size: CGSize, in visibleFrame: NSRect) -> NSRect {
         let x = visibleFrame.midX - size.width / 2
         let y = visibleFrame.midY - size.height / 2
@@ -496,7 +496,7 @@ enum WindowPlacement {
     }
 }
 
-// MARK: - Délégué de l'application
+// MARK: - App delegate
 
 enum RunMode: Equatable {
     case normal
@@ -568,9 +568,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    // MARK: Réglages
+    // MARK: Settings
 
-    /// Écran de la barre de menus (ou du curseur) pour centrer la fenêtre de réglages.
+    /// Menu bar screen (or cursor screen) used to center the settings window.
     private func settingsScreen() -> NSScreen? {
         if let screen = statusBar?.button?.window?.screen { return screen }
         let mouse = NSEvent.mouseLocation
@@ -622,7 +622,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    // MARK: Diagnostic
+    // MARK: Diagnostics
 
     private func prepareData() async {
         await store.refreshNow()
@@ -633,7 +633,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         print(DiagnosticReport.text(store: store))
     }
 
-    // MARK: Captures
+    // MARK: Snapshots
 
     func runSnapshot(directory: URL, target: String, tab: Int) async -> Int32 {
         if !store.isDemo {
@@ -666,8 +666,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if statusBar == nil {
             statusBar = StatusBarController(store: store, openSettings: { _ in }, autosave: false)
         }
-        // Laisse la barre des menus disposer et dessiner l'élément, puis force le mode demandé
-        // (les abonnements de StatusBarController ont pu réappliquer le mode écran entre-temps).
+        // Let the menu bar lay out and draw the item, then force the requested mode
+        // (StatusBarController subscriptions may have reapplied the screen mode meanwhile).
         try? await Task.sleep(nanoseconds: 500_000_000)
         statusBar?.update(snapshot: store.menuBarSnapshot, forceCompact: compact)
         try? await Task.sleep(nanoseconds: 300_000_000)
@@ -690,7 +690,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let raw = NSImage(size: size)
         raw.addRepresentation(rep)
 
-        // Compose sur un fond sombre de barre de menus pour rendre le texte lisible en PNG.
+        // Composite on a dark menu bar background so text is readable in PNG.
         let scale: CGFloat = 2
         let pixelWidth = Int(size.width * scale)
         let pixelHeight = Int(size.height * scale)
@@ -710,7 +710,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSGraphicsContext.saveGraphicsState()
         if let context = NSGraphicsContext(bitmapImageRep: composed) {
             NSGraphicsContext.current = context
-            // Fond sombre de la barre des menus macOS.
+            // Dark macOS menu bar background.
             GuezPalette.nsBackground.setFill()
             NSRect(origin: .zero, size: size).fill()
             raw.draw(in: NSRect(origin: .zero, size: size),
@@ -770,7 +770,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hosting.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.45))
 
-        // Rendu 2x pour des captures nettes même hors écran (où le facteur d'échelle vaut 1).
+        // 2x render for sharp snapshots even off-screen (where scale is 1).
         let scale: CGFloat = 2
         let pixelWidth = Int(width * scale)
         let pixelHeight = Int(height * scale)
@@ -820,7 +820,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-// MARK: - Rapport de diagnostic
+// MARK: - Diagnostic report
 
 enum DiagnosticReport {
     @MainActor

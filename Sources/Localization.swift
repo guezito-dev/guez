@@ -22,7 +22,7 @@ enum ResolvedLanguage: String {
     case en
 }
 
-/// Langue de l'interface : français ou anglais, choisie dans les réglages ou héritée du système.
+/// Interface language: French or English, chosen in settings or inherited from the system.
 final class L10n: ObservableObject {
     static let shared = L10n()
     @Published var language: ResolvedLanguage = .fr
@@ -54,7 +54,7 @@ final class L10n: ObservableObject {
     }
 }
 
-/// Raccourci de traduction : T("texte français", "English text").
+/// Translation helper: T("French text", "English text").
 func T(_ fr: String, _ en: String) -> String {
     L10n.shared.t(fr, en)
 }

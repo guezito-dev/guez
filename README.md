@@ -31,7 +31,7 @@ More screenshots are in [docs/screenshots](docs/screenshots): onboarding, colors
 
 ## Video
 
-[Watch the 21 second demo](docs/media/guez-demo.mp4) (silent, 1920x1080, H.264).
+[Watch the 24 second demo](docs/media/guez-demo.mp4) (silent, 1920x1080, 60 fps, H.264).
 
 [![guez demo](docs/media/guez-demo-poster.png)](docs/media/guez-demo.mp4)
 

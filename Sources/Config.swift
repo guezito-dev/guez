@@ -100,7 +100,7 @@ enum CompactBarMode: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// Auto : compact sur écran étroit ou avec encoche (Mac 14 pouces), complet sur grand écran.
+    /// Auto: compact on narrow or notched screens (14-inch Mac), full on larger screens.
     func resolved(for screen: NSScreen?) -> Bool {
         switch self {
         case .always: return true
@@ -135,15 +135,15 @@ struct AppConfig: Codable, Equatable {
     var goWindow: GoWindow
     var routerPlusPlan: RouterPlusPlan
     var routerPlusCycleDay: Int
-    /// Optionnel pour rester compatible avec les anciens config.json (nil = auto).
+    /// Optional for older config.json compatibility (nil = auto).
     var compactBar: CompactBarMode?
-    /// Optionnel pour rester compatible avec les anciens config.json (nil = système).
+    /// Optional for older config.json compatibility (nil = system).
     var language: AppLanguage?
-    /// Chemins explicites des CLI locaux, optionnels (nil = détection automatique).
+    /// Optional explicit local CLI paths (nil = auto-detect).
     var openCodeCLIPath: String?
     var grokCLIPath: String?
 
-    // Palette guez « Néon rétro » : turquoise électrique, jaune signal, magenta néon.
+    // guez "Neon retro" palette: electric turquoise, signal yellow, neon magenta.
     static let defaultOKColor = "#00E5C3"
     static let defaultWarningColor = "#FFD60A"
     static let defaultCriticalColor = "#FF2E88"
@@ -182,7 +182,7 @@ struct AppConfig: Codable, Equatable {
 
     func normalized() -> AppConfig {
         var copy = self
-        // Fournisseurs : ordre existant conservé, fournisseurs manquants ajoutés à la fin.
+        // Providers: keep existing order, append missing providers.
         var seen = Set<ProviderID>()
         var cleaned: [ProviderConfig] = []
         for provider in copy.providers where !seen.contains(provider.id) {
@@ -212,8 +212,8 @@ struct AppConfig: Codable, Equatable {
         copy.okColorHex = AppConfig.validHex(copy.okColorHex, fallback: AppConfig.defaultOKColor)
         copy.warningColorHex = AppConfig.validHex(copy.warningColorHex, fallback: AppConfig.defaultWarningColor)
         copy.criticalColorHex = AppConfig.validHex(copy.criticalColorHex, fallback: AppConfig.defaultCriticalColor)
-        // Migration douce : les anciennes palettes par défaut laissent place à la palette
-        // guez « Néon rétro ».
+        // Soft migration: old default palettes are replaced by the
+        // guez "Neon retro" palette.
         if ["#2EB85C", "#5ECF8E", "#8FAFC4"].contains(copy.okColorHex) { copy.okColorHex = AppConfig.defaultOKColor }
         if ["#F5A623", "#E8B04A", "#D4A373"].contains(copy.warningColorHex) { copy.warningColorHex = AppConfig.defaultWarningColor }
         if ["#F05252", "#F07167", "#E2664B"].contains(copy.criticalColorHex) { copy.criticalColorHex = AppConfig.defaultCriticalColor }
@@ -239,7 +239,7 @@ struct AppConfig: Codable, Equatable {
     }
 }
 
-// MARK: - Chemins et stockage
+// MARK: - Paths and storage
 
 enum AppPaths {
     static let supportDirectory: URL = {
@@ -278,8 +278,8 @@ enum AppPaths {
         excludeFromBackup(url)
     }
 
-    /// Efface un fichier sensible avant de le supprimer : écrase son contenu, synchronise,
-    /// puis retire l'entrée. Meilleur effort sur les systèmes de fichiers à copie sur écriture.
+    /// Overwrites a sensitive file before deleting it: zeroes its content, syncs,
+    /// then removes it. Best effort on copy-on-write file systems.
     static func secureRemove(at url: URL) {
         let fm = FileManager.default
         guard fm.fileExists(atPath: url.path) else { return }

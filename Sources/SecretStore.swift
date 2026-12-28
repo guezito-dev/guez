@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-// MARK: - Modèle des secrets
+// MARK: - Secret model
 
 struct Credentials: Codable, Equatable {
     var routerPlusInferenceKey: String = ""
@@ -123,7 +123,7 @@ enum SecretKey: String, CaseIterable {
     }
 }
 
-// MARK: - Trousseau macOS
+// MARK: - macOS Keychain
 
 protocol SecretStore {
     func read(_ key: SecretKey) throws -> String?
@@ -144,10 +144,10 @@ enum SecretStoreError: LocalizedError {
     }
 }
 
-/// Stockage dans le Trousseau macOS (trousseau de session classique, non synchronisé iCloud).
-/// L'application qui crée l'élément y est automatiquement autorisée : aucun avertissement
-/// tant que le binaire garde la même identité de signature. Un rebuild ad hoc change
-/// l'empreinte et peut provoquer une demande unique d'autorisation.
+/// macOS Keychain storage (classic login keychain, not synced to iCloud).
+/// The app that creates the item is automatically authorized: no prompt
+/// while the binary keeps the same signing identity. An ad hoc rebuild changes
+/// the fingerprint and may trigger a one-time authorization prompt.
 final class KeychainSecretStore: SecretStore {
     let service: String
 
@@ -182,7 +182,8 @@ final class KeychainSecretStore: SecretStore {
         let attributes: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrLabel as String: "guez · \(key.label)",
-            kSecAttrDescription as String: "guez API key"
+            kSecAttrDescription as String: "guez API key",
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         ]
         let updateStatus = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
         if updateStatus == errSecSuccess { return }
@@ -192,6 +193,7 @@ final class KeychainSecretStore: SecretStore {
         add[kSecValueData as String] = data
         add[kSecAttrLabel as String] = "guez · \(key.label)"
         add[kSecAttrDescription as String] = "guez API key"
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         let addStatus = SecItemAdd(add as CFDictionary, nil)
         guard addStatus == errSecSuccess else { throw SecretStoreError.keychain(addStatus) }
     }
@@ -209,7 +211,7 @@ final class KeychainSecretStore: SecretStore {
     }
 }
 
-/// Implémentation en mémoire pour les tests et le mode démo.
+/// In-memory store for tests and demo mode.
 final class InMemorySecretStore: SecretStore {
     private var values: [SecretKey: String] = [:]
 
@@ -219,17 +221,18 @@ final class InMemorySecretStore: SecretStore {
     func deleteAll() throws { values.removeAll() }
 }
 
-// MARK: - Commandes externes (gestionnaires de mots de passe)
+// MARK: - External commands (password managers)
 
 enum SecretCommandRunner {
-    /// Exécute une commande configurée par l'utilisateur et renvoie la première ligne non vide
-    /// de sa sortie standard. La sortie d'erreur est assainie avant d'être affichée.
+    /// Runs a user-configured command and returns its first non-empty stdout line.
+    /// Error output is redacted before being shown.
     static func run(_ command: String, timeout: TimeInterval = 15) -> Result<String, Error> {
         let trimmed = command.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             return .failure(ProviderFailure.message(T("Commande vide.", "Empty command.")))
         }
         let result = ProcessRunner.run(executable: "/bin/sh", arguments: ["-c", trimmed], timeout: timeout,
+                                       allowedEnvPrefixes: ["GROK_", "XAI_", "OPENROUTER_", "ROUTERPLUS_"],
                                        includePasswordManagerEnv: true)
         if result.timedOut {
             return .failure(ProviderFailure.message(T("Commande expirée.", "Command timed out.")))
@@ -252,14 +255,21 @@ enum SecretCommandRunner {
     }
 }
 
-// MARK: - Assainissement des messages
+// MARK: - Message redaction
 
 enum SecretRedactor {
     private static let patterns = [
         "sk-or-v1-[A-Za-z0-9_-]+",
+        "sk-ant-[A-Za-z0-9_-]+",
+        "sk-proj-[A-Za-z0-9_-]+",
         "tm_vk_[A-Za-z0-9_-]+",
         "tm_mk_[A-Za-z0-9_-]+",
         "sk-[A-Za-z0-9_-]{16,}",
+        "gh[pousr]_[A-Za-z0-9]{20,}",
+        "github_pat_[A-Za-z0-9_]{20,}",
+        "xox[baprs]-[A-Za-z0-9-]+",
+        "AIza[0-9A-Za-z_-]{20,}",
+        "AKIA[0-9A-Z]{16}",
         "Bearer\\s+[A-Za-z0-9._-]+"
     ]
 

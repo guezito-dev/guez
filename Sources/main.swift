@@ -4,7 +4,7 @@ import AppKit
 private func runMain() {
     let arguments = CommandLine.arguments
 
-    // Sécurité : aucun core dump (des clés peuvent transiter en mémoire), fichiers créés en 600.
+    // Security: no core dumps (keys may pass through memory), files created as 600.
     var coreLimit = rlimit(rlim_cur: 0, rlim_max: 0)
     setrlimit(RLIMIT_CORE, &coreLimit)
     umask(0o077)

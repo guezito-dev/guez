@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - Erreurs et HTTP
+// MARK: - Errors and HTTP
 
 enum ProviderFailure: Error, LocalizedError {
     case message(String)
@@ -43,6 +43,9 @@ enum HTTPClient {
         configuration.timeoutIntervalForResource = 25
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         configuration.waitsForConnectivity = false
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieStorage = nil
+        configuration.urlCache = nil
         configuration.httpAdditionalHeaders = ["Accept": "application/json", "User-Agent": "guez/1.3"]
         return URLSession(configuration: configuration)
     }()
@@ -177,7 +180,8 @@ enum OpenCodeGoProvider {
             throw ProviderFailure.message(T("CLI OpenCode introuvable.", "OpenCode CLI not found."))
         }
         let result = await Task.detached(priority: .utility) {
-            ProcessRunner.run(executable: cli, arguments: cliArguments, timeout: 25)
+            ProcessRunner.run(executable: cli, arguments: cliArguments, timeout: 25,
+                              allowedEnvPrefixes: ["OPENROUTER_", "ROUTERPLUS_"])
         }.value
         if result.timedOut {
             throw ProviderFailure.message(T("Le CLI OpenCode n'a pas répondu à temps.", "OpenCode CLI did not respond in time."))
@@ -267,7 +271,8 @@ enum GrokProvider {
             throw ProviderFailure.message(T("CLI Grok introuvable. Installez-le puis lancez grok login.", "Grok CLI not found. Install it, then run grok login."))
         }
         let result = await Task.detached(priority: .utility) {
-            ProcessRunner.run(executable: cli, arguments: ["usage", "--json"], timeout: 35)
+            ProcessRunner.run(executable: cli, arguments: ["usage", "--json"], timeout: 35,
+                              allowedEnvPrefixes: ["GROK_", "XAI_"])
         }.value
         if result.timedOut {
             throw ProviderFailure.message(T("Le CLI Grok n'a pas répondu à temps.", "Grok CLI did not respond in time."))
@@ -284,7 +289,7 @@ enum GrokProvider {
         }
         guard let object = ProcessRunner.decodeJSONObject(result.stdout),
               let data = try? JSONSerialization.data(withJSONObject: object) else {
-            throw ProviderFailure.message("Réponse Grok illisible.")
+            throw ProviderFailure.message(T("Réponse Grok illisible.", "Unreadable Grok response."))
         }
         return try parse(data, now: Date())
     }
@@ -424,11 +429,10 @@ enum OpenRouterProvider {
             )
         }
 
-        let monthlyUsageText: String
         let daily = key.usage_daily ?? 0
         let weekly = key.usage_weekly ?? 0
         let monthly = key.usage_monthly ?? 0
-        monthlyUsageText = T("Dépensé : \(Formatting.usd(daily)) aujourd'hui · \(Formatting.usd(weekly)) cette semaine · \(Formatting.usd(monthly)) ce mois", "Spent: \(Formatting.usd(daily)) today · \(Formatting.usd(weekly)) this week · \(Formatting.usd(monthly)) this month")
+        let monthlyUsageText = T("Dépensé : \(Formatting.usd(daily)) aujourd'hui · \(Formatting.usd(weekly)) cette semaine · \(Formatting.usd(monthly)) ce mois", "Spent: \(Formatting.usd(daily)) today · \(Formatting.usd(weekly)) this week · \(Formatting.usd(monthly)) this month")
 
         if let primary {
             let plan: String
@@ -458,7 +462,7 @@ enum OpenRouterProvider {
             )
         }
 
-        // Aucun plafond : on montre l'usage sans pourcentage plutôt qu'un faux reste.
+        // No limit: show usage without a percentage rather than a fake remaining value.
         return ProviderReading(
             provider: .openRouter,
             updatedAt: now,
@@ -612,7 +616,7 @@ enum RouterPlusProvider {
     }
 }
 
-// MARK: - Répartition
+// MARK: - Dispatch
 
 enum ProviderFetcher {
     static func fetch(id: ProviderID, credentials: Credentials, config: AppConfig) async -> Result<ProviderReading, Error> {

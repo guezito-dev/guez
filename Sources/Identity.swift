@@ -1,8 +1,8 @@
 import Foundation
 
-/// Identité de l'application. Le build de laboratoire (`-D GUEZ_LAB`) utilise un autre
-/// identifiant, un autre dossier de support et un autre service Trousseau pour cohabiter
-/// avec une installation stable sans jamais toucher à ses données.
+/// App identity. The lab build (`-D GUEZ_LAB`) uses a different
+/// bundle ID, support folder and Keychain service to coexist
+/// with a stable install without touching its data.
 enum AppIdentity {
 #if GUEZ_LAB
     static let appName = "guez-lab"

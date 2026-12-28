@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import CoreText
 
-// MARK: - Palette guez.dev
+// MARK: - Palette
 
 enum GuezPalette {
     static let background = Color(hex: "#0B0B0B")
@@ -25,7 +25,7 @@ enum GuezPalette {
     static let nsCoral = NSColor(hex: "#E2664B")
 }
 
-// MARK: - Polices
+// MARK: - Fonts
 
 enum RubikWeight: String {
     case regular = "Rubik-Regular"
@@ -77,7 +77,7 @@ extension NSFont {
     }
 }
 
-// MARK: - Icônes fournisseurs
+// MARK: - Provider icons
 
 enum ProviderIconLoader {
     private static var cache: [ProviderID: NSImage] = [:]
@@ -136,7 +136,7 @@ struct ProviderIcon: View {
     }
 }
 
-// MARK: - Marque guez (barre compacte)
+// MARK: - Compact bar mark
 
 enum GuezMarkLoader {
     private static var cached: NSImage?
@@ -172,8 +172,8 @@ enum GuezMarkLoader {
     }
 }
 
-/// Infobulle flottante de la barre (compacte ou complète) : les forfaits en couleur,
-/// Rubik ExtraBold, nom court et jauge fine.
+/// Hover panel (compact or full): colored plans,
+/// Rubik ExtraBold, short name and thin meter.
 struct HoverPanelView: View {
     let snapshot: MenuBarSnapshot
 
@@ -264,9 +264,9 @@ private struct HoverProviderCell: View {
     }
 }
 
-// MARK: - Barre à points moderne
+// MARK: - Dotted bar
 
-/// Calculs purs de la barre à points, testables sans rendu.
+/// Pure dotted-bar math, testable without rendering.
 enum DottedBarMetrics {
     static func dotCount(width: CGFloat, dotSize: CGFloat, spacing: CGFloat) -> Int {
         guard width > 0, dotSize > 0 else { return 0 }
@@ -280,21 +280,21 @@ enum DottedBarMetrics {
         return Int((clamped * Double(count)).rounded())
     }
 
-    /// Opacité de départ du dégradé : plus l'usage monte, plus le dégradé est marqué.
+    /// Gradient start opacity: higher usage gives a stronger gradient.
     static func gradientStartOpacity(fraction: Double) -> Double {
         let clamped = fraction.isFinite ? min(1, max(0, fraction)) : 0
         return 0.30 + 0.30 * clamped
     }
 
-    /// Hauteur totale de la grille de points pour un nombre d'étages donné.
+    /// Total dotted grid height for a given row count.
     static func height(rows: Int, dotSize: CGFloat, spacing: CGFloat) -> CGFloat {
         let count = CGFloat(max(1, rows))
         return count * dotSize + (count - 1) * max(0, spacing)
     }
 }
 
-/// Barre de progression en grille de petits carrés sur plusieurs étages,
-/// portion remplie en dégradé selon le niveau et l'usage.
+/// Multi-row grid progress bar,
+/// filled portion shaded by level and usage.
 struct DottedBar: View {
     let fraction: Double
     let color: Color
@@ -346,7 +346,7 @@ struct DottedBar: View {
     }
 }
 
-// MARK: - Palettes prédéfinies
+// MARK: - Preset palettes
 
 enum PalettePreset: String, CaseIterable, Identifiable {
     case guez
@@ -375,7 +375,7 @@ enum PalettePreset: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Contrôles guez
+// MARK: - Shared controls
 
 final class HoverState: ObservableObject {
     @Published var hovering = false
@@ -403,7 +403,7 @@ struct GuezSection<Content: View>: View {
     }
 }
 
-/// Choix en texte simple, sans boîte ni bouton encadré : option active en crème avec filet corail.
+/// Plain text choice: active option in cream with a coral underline.
 struct TextChoicePicker<Option: Hashable>: View {
     let options: [Option]
     let label: (Option) -> String
@@ -456,7 +456,7 @@ struct GuezHairline: View {
     }
 }
 
-// MARK: - Couleurs
+// MARK: - Colors
 
 extension NSColor {
     convenience init(hex: String, fallback: NSColor = NSColor(srgbRed: 0.56, green: 0.56, blue: 0.56, alpha: 1)) {
@@ -508,17 +508,4 @@ extension AppConfig {
         }
     }
 
-    func nsColor(for level: HealthLevel) -> NSColor {
-        switch level {
-        case .ok: return NSColor(hex: okColorHex, fallback: .systemGreen)
-        case .warning: return NSColor(hex: warningColorHex, fallback: .systemOrange)
-        case .critical: return NSColor(hex: criticalColorHex, fallback: .systemRed)
-        case .unknown: return NSColor(hex: "#8E8E88", fallback: .secondaryLabelColor)
-        }
-    }
-
-    func color(forMeter meter: Meter) -> Color {
-        let level = HealthRules.level(remainingPercent: meter.remainingPercent, limited: meter.limited, config: self)
-        return color(for: level)
-    }
 }

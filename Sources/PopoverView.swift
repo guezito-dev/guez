@@ -108,6 +108,21 @@ struct PopoverView: View {
         .padding(.vertical, 22)
     }
 
+    private var detectedCLIs: [String] {
+        var names: [String] = []
+        if store.openCodeCLIPath != nil { names.append("opencode-cli") }
+        if store.grokCLIPath != nil { names.append("grok") }
+        return names
+    }
+
+    private var onboardingStatus: String {
+        let clis = detectedCLIs
+        if !clis.isEmpty {
+            return T("Détecté : \(clis.joined(separator: ", "))", "Detected: \(clis.joined(separator: ", "))")
+        }
+        return T("Aucune clé ni CLI détecté pour l'instant.", "No key or CLI detected yet.")
+    }
+
     private var onboarding: some View {
         VStack(spacing: 12) {
             Text(T("Bienvenue dans guez", "Welcome to guez"))
@@ -126,6 +141,17 @@ struct PopoverView: View {
                                       "Enter your keys or CLI paths in Accounts."))
                 onboardingStep("3", T("Testez la connexion, puis fermez les réglages.",
                                       "Test the connection, then close Settings."))
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: detectedCLIs.isEmpty ? "circle.dashed" : "checkmark.circle.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(detectedCLIs.isEmpty ? GuezPalette.faint : GuezPalette.ok)
+                        .frame(width: 16, height: 16)
+                    Text(onboardingStatus)
+                        .font(.rubik(11, .regular))
+                        .foregroundStyle(GuezPalette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 2)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
@@ -170,7 +196,7 @@ struct PopoverView: View {
     }
 }
 
-// MARK: - Barre d'actions moderne
+// MARK: - Action bar
 
 private struct PopoverActionButton: View {
     let title: String
@@ -211,7 +237,7 @@ private struct PressableActionStyle: ButtonStyle {
     }
 }
 
-// MARK: - Ligne du tableau
+// MARK: - Provider row
 
 private struct ProviderBlock: View {
     let provider: ProviderConfig
@@ -253,7 +279,7 @@ private struct ProviderBlock: View {
         config.color(for: level)
     }
 
-    /// Petite étiquette à côté du nom : formule ou fenêtre utile, sans répéter le nom.
+    /// Small tag next to the name: plan or useful window, without repeating the name.
     private var tagText: String? {
         guard let reading, reading.hasData else { return nil }
         switch provider.id {
@@ -278,7 +304,7 @@ private struct ProviderBlock: View {
         }
     }
 
-    /// La fenêtre ou le budget qui porte la valeur principale.
+    /// The window or budget carrying the primary value.
     private var primaryMeter: Meter? {
         guard let reading, reading.hasData else { return nil }
         if let remaining = reading.remainingPercent,
@@ -288,7 +314,7 @@ private struct ProviderBlock: View {
         return reading.meters.first
     }
 
-    /// Autres fenêtres OpenCode Go, sur une seule ligne discrète.
+    /// Other OpenCode Go windows, on one discreet line.
     private var otherWindows: [(label: String, value: String)] {
         guard provider.id == .openCodeGo, let reading, reading.hasData, reading.meters.count > 1 else { return [] }
         let primary = primaryMeter

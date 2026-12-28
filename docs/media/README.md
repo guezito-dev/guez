@@ -2,10 +2,12 @@
 
 This folder contains the presentation video and its poster.
 
-- `guez-demo.mp4`: 1920x1080, 30 fps, 21 seconds, H.264, silent.
+- `guez-demo.mp4`: 1920x1080, 60 fps, 24 seconds, H.264 High, silent.
 - `guez-demo-poster.png`: 1920x1080 poster frame used in the README.
 
 The hero image and UI screenshots are in `docs/screenshots`.
+
+Visual direction: flat ink `#0B0B0B`, panels `#141414`, 1 px borders `#262626`, cream `#F4F2EA`, coral `#E2664B`, Unbounded and Rubik. Square corners, no gradients, no halos, no grid, no shadows, no generated images. Every capture comes from the real app in demo mode.
 
 ## How it was generated
 
@@ -41,4 +43,4 @@ The tool uses CoreGraphics and CoreText for the frames and AVAssetWriter for H.2
 
 ## Verification
 
-The video was checked with AVFoundation: duration 21.0 s, one video track, 1920x1080, 30 fps, 630 frames decoded without error. Frames at 1.5, 4.8, 8.2, 12.5, 16.5 and 19.6 seconds were extracted and reviewed.
+The video was checked with ffprobe and ffmpeg: duration 24.0 s, one video track, no audio, 1920x1080, 60 fps, H.264 High, yuv420p, 1440 frames decoded without error. Frames at 1.5, 5.5, 9.8, 13.8, 17.8 and 22.0 seconds were extracted and reviewed. Text contrast on ink: cream 17.56:1, muted 6.96:1, faint 5.66:1, coral 5.84:1.

@@ -115,7 +115,7 @@ struct SettingsView: View {
     }
 }
 
-// MARK: - Navigation et mise en page
+// MARK: - Navigation and layout
 
 private struct SidebarTabRow: View {
     let tab: SettingsTab
@@ -184,23 +184,31 @@ private struct SettingsPage<Content: View>: View {
     }
 }
 
-private struct GuezTextField: View {
+private struct GuezField: View {
     let placeholder: String
     @Binding var text: String
+    var secure: Bool = true
 
     var body: some View {
-        SecureField(placeholder, text: $text)
-            .textFieldStyle(.plain)
-            .font(.rubik(12, .regular))
-            .foregroundStyle(GuezPalette.cream)
-            .padding(.horizontal, 10)
-            .frame(height: 32)
-            .background(GuezPalette.surface2)
-            .overlay(Rectangle().strokeBorder(GuezPalette.border, lineWidth: 1))
+        Group {
+            if secure {
+                SecureField(placeholder, text: $text)
+            } else {
+                TextField(placeholder, text: $text)
+            }
+        }
+        .textFieldStyle(.plain)
+        .font(.rubik(11.5, .regular))
+        .foregroundStyle(GuezPalette.cream)
+        .padding(.horizontal, 10)
+        .frame(height: 32)
+        .background(GuezPalette.surface2)
+        .overlay(Rectangle().strokeBorder(GuezPalette.border, lineWidth: 1))
     }
 }
 
-private struct FieldRow: View {
+private struct LabeledFieldRow: View {
+    var secure: Bool = true
     let label: String
     let placeholder: String
     @Binding var text: String
@@ -210,7 +218,7 @@ private struct FieldRow: View {
             Text(label)
                 .font(.rubik(11, .regular))
                 .foregroundStyle(GuezPalette.muted)
-            GuezTextField(placeholder: placeholder, text: $text)
+            GuezField(placeholder: placeholder, text: $text, secure: secure)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -229,7 +237,7 @@ private struct ToggleSwitch: View {
     }
 }
 
-// MARK: - Forfaits
+// MARK: - Plans
 
 private final class DraggingState: ObservableObject {
     @Published var id: ProviderID?
@@ -459,7 +467,7 @@ struct BarPreview: View {
     }
 }
 
-// MARK: - Couleurs
+// MARK: - Colors
 
 private struct ColorsSettingsView: View {
     @ObservedObject var store: UsageStore
@@ -626,57 +634,7 @@ private struct ColorsSettingsView: View {
     }
 }
 
-// MARK: - Comptes
-
-private struct GuezPlainTextField: View {
-    let placeholder: String
-    @Binding var text: String
-
-    var body: some View {
-        TextField(placeholder, text: $text)
-            .textFieldStyle(.plain)
-            .font(.rubik(11.5, .regular))
-            .foregroundStyle(GuezPalette.cream)
-            .padding(.horizontal, 10)
-            .frame(height: 32)
-            .background(GuezPalette.surface2)
-            .overlay(Rectangle().strokeBorder(GuezPalette.border, lineWidth: 1))
-    }
-}
-
-private struct CommandFieldRow: View {
-    let label: String
-    let placeholder: String
-    @Binding var text: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label)
-                .font(.rubik(11, .regular))
-                .foregroundStyle(GuezPalette.muted)
-            GuezPlainTextField(placeholder: placeholder, text: $text)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-    }
-}
-
-private struct EnvFieldRow: View {
-    let label: String
-    let placeholder: String
-    @Binding var text: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label)
-                .font(.rubik(11, .regular))
-                .foregroundStyle(GuezPalette.muted)
-            GuezPlainTextField(placeholder: placeholder, text: $text)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-    }
-}
+// MARK: - Accounts
 
 private struct CLIPathRow: View {
     let title: String
@@ -928,37 +886,37 @@ private struct AccountsSettingsView: View {
                 RowDivider()
                 switch credentials.storageMode {
                 case .keychain:
-                    FieldRow(
+                    LabeledFieldRow(
                         label: T("Clé d'inférence (tm_vk_…, pour le solde)", "Inference key (tm_vk_…, for balance)"),
                         placeholder: "tm_vk_…",
                         text: $credentials.credentials.routerPlusInferenceKey
                     )
                     RowDivider()
-                    FieldRow(
+                    LabeledFieldRow(
                         label: T("Clé management lecture (tm_mk_…)", "Management read key (tm_mk_…)"),
                         placeholder: "tm_mk_…",
                         text: $credentials.credentials.routerPlusManagementKey
                     )
                 case .environment:
-                    EnvFieldRow(
+                    LabeledFieldRow(secure: false,
                         label: T("Variable clé d'inférence", "Inference key variable"),
                         placeholder: "ROUTERPLUS_INFERENCE_KEY",
                         text: $credentials.environment.routerPlusInference
                     )
                     RowDivider()
-                    EnvFieldRow(
+                    LabeledFieldRow(secure: false,
                         label: T("Variable clé management", "Management key variable"),
                         placeholder: "ROUTERPLUS_MANAGEMENT_KEY",
                         text: $credentials.environment.routerPlusManagement
                     )
                 case .command:
-                    CommandFieldRow(
+                    LabeledFieldRow(secure: false,
                         label: T("Commande clé d'inférence", "Inference key command"),
                         placeholder: "op read \"op://Private/RouterPlus/inference\"",
                         text: $credentials.commands.routerPlusInference
                     )
                     RowDivider()
-                    CommandFieldRow(
+                    LabeledFieldRow(secure: false,
                         label: T("Commande clé management", "Management key command"),
                         placeholder: "op read \"op://Private/RouterPlus/management\"",
                         text: $credentials.commands.routerPlusManagement
@@ -971,19 +929,19 @@ private struct AccountsSettingsView: View {
             GuezSection(title: "OpenRouter") {
                 switch credentials.storageMode {
                 case .keychain:
-                    FieldRow(
+                    LabeledFieldRow(
                         label: T("Clé API OpenRouter (sk-or-v1-…)", "OpenRouter API key (sk-or-v1-…)"),
                         placeholder: "sk-or-v1-…",
                         text: $credentials.credentials.openRouterKey
                     )
                 case .environment:
-                    EnvFieldRow(
+                    LabeledFieldRow(secure: false,
                         label: T("Variable clé OpenRouter", "OpenRouter key variable"),
                         placeholder: "OPENROUTER_API_KEY",
                         text: $credentials.environment.openRouter
                     )
                 case .command:
-                    CommandFieldRow(
+                    LabeledFieldRow(secure: false,
                         label: T("Commande clé OpenRouter", "OpenRouter key command"),
                         placeholder: "op read \"op://Private/OpenRouter/credential\"",
                         text: $credentials.commands.openRouter
@@ -996,7 +954,7 @@ private struct AccountsSettingsView: View {
     }
 }
 
-// MARK: - Général
+// MARK: - General
 
 private final class ResetAlertState: ObservableObject {
     @Published var showResetAlert = false

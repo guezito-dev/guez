@@ -41,7 +41,7 @@ func inspectColors(_ path: String) -> Int32 {
         return 1
     }
     let width = cg.width, height = cg.height
-    // Conversion explicite vers sRGB : les captures SwiftUI sont en Display P3.
+    // Explicit sRGB conversion: SwiftUI snapshots are in Display P3.
     guard let srgb = CGColorSpace(name: CGColorSpace.sRGB),
           let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                               bytesPerRow: width * 4, space: srgb,

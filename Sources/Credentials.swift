@@ -3,8 +3,8 @@ import Combine
 
 @MainActor
 final class CredentialsStore: ObservableObject {
-    /// Clés en mémoire. En mode Trousseau, elles sont écrites dans le Trousseau macOS.
-    /// En mode environnement ou commande, elles sont résolues à la demande et jamais écrites sur disque.
+    /// Keys in memory. In Keychain mode they are written to the macOS Keychain.
+    /// In environment or command mode they are resolved on demand and never written to disk.
     @Published var credentials: Credentials {
         didSet {
             guard credentials != oldValue, !isApplying else { return }
@@ -42,7 +42,7 @@ final class CredentialsStore: ObservableObject {
         }
     }
 
-    /// Incrémenté uniquement sur une action utilisateur, jamais lors d'une résolution interne.
+    /// Incremented only on user actions, never on internal resolution.
     @Published private(set) var changeToken: Int = 0
     @Published var status: String?
     @Published var isResolving: Bool = false
@@ -79,7 +79,7 @@ final class CredentialsStore: ObservableObject {
         }
 
         var settings = AppPaths.loadSecretSettings(from: settingsURL)
-        // Un ancien credentials.json en clair est migré vers le Trousseau puis supprimé.
+        // A legacy plaintext credentials.json is migrated to the Keychain then deleted.
         let forcedKeychain = migratePlaintext && FileManager.default.fileExists(atPath: plaintextURL.path)
         if forcedKeychain {
             settings.storageMode = .keychain
@@ -100,25 +100,40 @@ final class CredentialsStore: ObservableObject {
         }
     }
 
-    /// Vrai si au moins une clé est réellement disponible dans le mode courant.
+    /// True if at least one key is actually available in the current mode.
     var isConfigured: Bool {
+        SecretKey.allCases.contains { isAvailable($0) }
+    }
+
+    /// True if the given key is configured in the current storage mode.
+    func isAvailable(_ key: SecretKey) -> Bool {
         switch storageMode {
         case .keychain:
-            return !credentials.trimmed().isEmpty
+            switch key {
+            case .routerPlusInference: return !credentials.routerPlusInferenceKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            case .routerPlusManagement: return !credentials.routerPlusManagementKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            case .openRouter: return !credentials.openRouterKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }
         case .command:
-            return !commands.trimmed().isEmpty
+            switch key {
+            case .routerPlusInference: return !commands.routerPlusInference.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            case .routerPlusManagement: return !commands.routerPlusManagement.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            case .openRouter: return !commands.openRouter.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }
         case .environment:
             let names = environment.trimmed()
-            let env = environmentProvider()
-            let values = [names.routerPlusInference, names.routerPlusManagement, names.openRouter]
-            return values.contains { name in
-                guard !name.isEmpty, let value = env[name] else { return false }
-                return !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let name: String
+            switch key {
+            case .routerPlusInference: name = names.routerPlusInference
+            case .routerPlusManagement: name = names.routerPlusManagement
+            case .openRouter: name = names.openRouter
             }
+            guard !name.isEmpty, let value = environmentProvider()[name] else { return false }
+            return !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
     }
 
-    // MARK: Lecture / écriture
+    // MARK: Read / write
 
     private func loadFromKeychain() {
         var loaded = Credentials()
@@ -167,7 +182,7 @@ final class CredentialsStore: ObservableObject {
         saveSettings()
         commandCache = nil
         if storageMode != .keychain {
-            // Quitter le Trousseau supprime les clés qui y étaient stockées.
+            // Leaving Keychain mode deletes the keys stored there.
             do {
                 try store.deleteAll()
                 isApplying = true
@@ -204,15 +219,15 @@ final class CredentialsStore: ObservableObject {
             return
         }
         do {
-            // Ne jamais supprimer une clé déjà présente dans le Trousseau si le fichier
-            // ancien a un champ vide : seules les valeurs non vides sont écrites.
+            // Never delete an existing Keychain key when the legacy file
+            // has an empty field: only non-empty values are written.
             let clean = decoded.trimmed()
             if !clean.openRouterKey.isEmpty { try store.write(clean.openRouterKey, for: .openRouter) }
             if !clean.routerPlusInferenceKey.isEmpty { try store.write(clean.routerPlusInferenceKey, for: .routerPlusInference) }
             if !clean.routerPlusManagementKey.isEmpty { try store.write(clean.routerPlusManagementKey, for: .routerPlusManagement) }
             AppPaths.secureRemove(at: url)
             isApplying = true
-            credentials = decoded
+            credentials = clean
             isApplying = false
             status = T("Clés migrées vers le Trousseau macOS.", "Keys migrated to macOS Keychain.")
         } catch {
@@ -221,10 +236,10 @@ final class CredentialsStore: ObservableObject {
         }
     }
 
-    // MARK: Résolution
+    // MARK: Resolution
 
-    /// Renvoie les clés utilisables pour une actualisation. En mode environnement ou commande,
-    /// les clés restent en mémoire uniquement.
+    /// Returns keys usable for a refresh. In environment or command mode,
+    /// keys stay in memory only.
     func resolve() async -> Credentials {
         switch storageMode {
         case .keychain:
@@ -309,7 +324,7 @@ final class CredentialsStore: ObservableObject {
         return outcome.0.trimmed()
     }
 
-    // MARK: Actions utilisateur
+    // MARK: User actions
 
     func clearAllSecrets() {
         if !isDemo {
@@ -320,6 +335,7 @@ final class CredentialsStore: ObservableObject {
             }
         }
         commandCache = nil
+        AppPaths.secureRemove(at: plaintextURL)
         isApplying = true
         credentials = Credentials()
         commands = SecretCommands()

@@ -6,20 +6,20 @@ import ImageIO
 import AVFoundation
 import UniformTypeIdentifiers
 
-// Génère le visuel d'accueil (hero.png), l'affiche et la vidéo de présentation à partir
-// des captures réelles rendues par l'app en mode démo.
-// Usage : make-media <dossier_captures> <dossier_media>
+// Generates the hero image, poster and demo video from real snapshots
+// rendered by the app in demo mode.
+// Usage: make-media <captures_dir> <media_dir>
 
 let arguments = CommandLine.arguments
 guard arguments.count >= 3 else {
-    print("Usage : make-media <dossier_captures> <dossier_media>")
+    print("Usage: make-media <captures_dir> <media_dir>")
     exit(2)
 }
 let shotsDir = URL(fileURLWithPath: arguments[1])
 let mediaDir = URL(fileURLWithPath: arguments[2])
 try? FileManager.default.createDirectory(at: mediaDir, withIntermediateDirectories: true)
 
-// MARK: - Polices et couleurs
+// MARK: - Fonts and colors
 
 let fontsDir = URL(fileURLWithPath: "Resources/Fonts")
 for name in ["Rubik-Regular.ttf", "Rubik-Medium.ttf", "Rubik-SemiBold.ttf", "Rubik-Bold.ttf",
@@ -40,16 +40,16 @@ func color(_ hex: String, alpha: CGFloat = 1) -> CGColor {
     return CGColor(srgbRed: r, green: g, blue: b, alpha: alpha)
 }
 
-let bg = color("#0B0B0B")
-let surface = color("#141414")
+let ink = color("#0B0B0B")
+let panel = color("#141414")
+let panel2 = color("#1A1A1A")
 let border = color("#262626")
 let cream = color("#F4F2EA")
 let muted = color("#9A9A94")
-let faint = color("#77776F")
+let faint = color("#8A8A82")
 let coral = color("#E2664B")
-let ok = color("#00E5C3")
-let warning = color("#FFD60A")
-let critical = color("#FF2E88")
+let up = color("#5ECF8E")
+let down = color("#F07167")
 
 // MARK: - Images
 
@@ -57,7 +57,7 @@ func loadImage(_ name: String) -> CGImage {
     let url = shotsDir.appendingPathComponent(name)
     guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
           let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-        print("Image introuvable : \(url.path)")
+        print("Missing image: \(url.path)")
         exit(1)
     }
     return image
@@ -66,14 +66,12 @@ func loadImage(_ name: String) -> CGImage {
 let popoverImage = loadImage("popover.png")
 let hoverImage = loadImage("hover.png")
 let barImage = loadImage("bar.png")
-let barCompactImage = loadImage("bar-compact.png")
-let onboardingImage = loadImage("onboarding.png")
 let plansImage = loadImage("settings-plans.png")
 let colorsImage = loadImage("settings-colors.png")
 let accountsImage = loadImage("settings-accounts.png")
 let accountsCommandImage = loadImage("settings-accounts-command.png")
 
-// MARK: - Dessin
+// MARK: - Drawing
 
 func topRect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ canvas: CGSize) -> CGRect {
     CGRect(x: x, y: canvas.height - y - h, width: w, height: h)
@@ -88,53 +86,42 @@ func fitRect(image: CGImage, in box: CGRect) -> CGRect {
     return CGRect(x: box.midX - w / 2, y: box.midY - h / 2, width: w, height: h)
 }
 
-func drawBackground(_ ctx: CGContext, size: CGSize, time: Double) {
-    ctx.setFillColor(bg)
-    ctx.fill(CGRect(origin: .zero, size: size))
+func lineWidth(_ text: String, font: CTFont, kern: CGFloat = 0) -> CGFloat {
+    let attributes: [NSAttributedString.Key: Any] = [
+        NSAttributedString.Key(kCTFontAttributeName as String): font,
+        .kern: kern
+    ]
+    let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
+    return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+}
 
-    // Grille discrète.
+func drawText(_ ctx: CGContext, _ text: String, font: CTFont, color: CGColor,
+              x: CGFloat, top: CGFloat, canvas: CGSize, kern: CGFloat = 0, alpha: CGFloat = 1) {
+    guard alpha > 0.001 else { return }
+    let attributes: [NSAttributedString.Key: Any] = [
+        NSAttributedString.Key(kCTFontAttributeName as String): font,
+        NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
+        .kern: kern
+    ]
+    let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
     ctx.saveGState()
-    ctx.setStrokeColor(color("#151515"))
-    ctx.setLineWidth(1)
-    let step: CGFloat = 80
-    var x: CGFloat = 0
-    while x <= size.width {
-        ctx.move(to: CGPoint(x: x, y: 0))
-        ctx.addLine(to: CGPoint(x: x, y: size.height))
-        x += step
-    }
-    var y: CGFloat = 0
-    while y <= size.height {
-        ctx.move(to: CGPoint(x: 0, y: y))
-        ctx.addLine(to: CGPoint(x: size.width, y: y))
-        y += step
-    }
-    ctx.strokePath()
+    ctx.setAlpha(alpha)
+    ctx.textPosition = CGPoint(x: x, y: canvas.height - top - CTFontGetAscent(font))
+    CTLineDraw(line, ctx)
     ctx.restoreGState()
+}
 
-    // Halos turquoise et corail, dérive lente.
-    let space = CGColorSpaceCreateDeviceRGB()
-    if let glow1 = CGGradient(colorsSpace: space,
-                              colors: [color("#00E5C3", alpha: 0.11), color("#00E5C3", alpha: 0)] as CFArray,
-                              locations: [0, 1]) {
-        let center = CGPoint(x: size.width * (0.16 + 0.02 * sin(time * 0.35)),
-                             y: size.height * (0.84 + 0.02 * cos(time * 0.3)))
-        ctx.drawRadialGradient(glow1, startCenter: center, startRadius: 0,
-                               endCenter: center, endRadius: size.width * 0.48, options: [])
-    }
-    if let glow2 = CGGradient(colorsSpace: space,
-                              colors: [color("#E2664B", alpha: 0.12), color("#E2664B", alpha: 0)] as CFArray,
-                              locations: [0, 1]) {
-        let center = CGPoint(x: size.width * (0.86 + 0.02 * cos(time * 0.28)),
-                             y: size.height * (0.16 + 0.02 * sin(time * 0.32)))
-        ctx.drawRadialGradient(glow2, startCenter: center, startRadius: 0,
-                               endCenter: center, endRadius: size.width * 0.44, options: [])
-    }
+func drawCenteredText(_ ctx: CGContext, _ text: String, font: CTFont, color: CGColor,
+                      centerX: CGFloat, top: CGFloat, canvas: CGSize, kern: CGFloat = 0, alpha: CGFloat = 1) {
+    let width = lineWidth(text, font: font, kern: kern)
+    drawText(ctx, text, font: font, color: color, x: centerX - width / 2, top: top,
+             canvas: canvas, kern: kern, alpha: alpha)
 }
 
 func drawParagraph(_ ctx: CGContext, _ text: String, font: CTFont, color: CGColor,
                    rect: CGRect, alignment: NSTextAlignment = .left,
-                   lineSpacing: CGFloat = 4, kern: CGFloat = 0) {
+                   lineSpacing: CGFloat = 4, kern: CGFloat = 0, alpha: CGFloat = 1) {
+    guard alpha > 0.001 else { return }
     let paragraph = NSMutableParagraphStyle()
     paragraph.alignment = alignment
     paragraph.lineSpacing = lineSpacing
@@ -148,68 +135,48 @@ func drawParagraph(_ ctx: CGContext, _ text: String, font: CTFont, color: CGColo
     let setter = CTFramesetterCreateWithAttributedString(attributed)
     let path = CGPath(rect: rect, transform: nil)
     let frame = CTFramesetterCreateFrame(setter, CFRange(location: 0, length: 0), path, nil)
+    ctx.saveGState()
+    ctx.setAlpha(alpha)
     CTFrameDraw(frame, ctx)
+    ctx.restoreGState()
 }
 
-func lineWidth(_ text: String, font: CTFont, kern: CGFloat = 0) -> CGFloat {
-    let attributes: [NSAttributedString.Key: Any] = [
-        NSAttributedString.Key(kCTFontAttributeName as String): font,
-        .kern: kern
-    ]
-    let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
-    return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+func fillRect(_ ctx: CGContext, _ rect: CGRect, _ fill: CGColor) {
+    ctx.setFillColor(fill)
+    ctx.fill(rect)
 }
 
-func drawImage(_ ctx: CGContext, _ image: CGImage, in rect: CGRect, alpha: CGFloat = 1,
-               shadow: Bool = true, borderColor: CGColor? = border) {
+func strokeRect(_ ctx: CGContext, _ rect: CGRect, _ stroke: CGColor, width: CGFloat = 1) {
+    ctx.setStrokeColor(stroke)
+    ctx.setLineWidth(width)
+    ctx.stroke(rect.insetBy(dx: width / 2, dy: width / 2))
+}
+
+func drawFlatImage(_ ctx: CGContext, _ image: CGImage, in rect: CGRect, alpha: CGFloat = 1,
+                   borderColor: CGColor? = border) {
     guard alpha > 0.001 else { return }
     ctx.saveGState()
     ctx.setAlpha(alpha)
-    if shadow {
-        ctx.setShadow(offset: CGSize(width: 0, height: -22), blur: 46, color: color("#000000", alpha: 0.55))
-    }
     ctx.interpolationQuality = .high
     ctx.draw(image, in: rect)
     ctx.restoreGState()
     if let borderColor {
         ctx.saveGState()
         ctx.setAlpha(alpha)
-        ctx.setStrokeColor(borderColor)
-        ctx.setLineWidth(1)
-        ctx.stroke(rect.insetBy(dx: 0.5, dy: 0.5))
+        strokeRect(ctx, rect, borderColor)
         ctx.restoreGState()
     }
 }
 
-func drawLine(_ ctx: CGContext, _ text: String, font: CTFont, color: CGColor,
-              x: CGFloat, baseline: CGFloat, kern: CGFloat = 0) {
-    let attributes: [NSAttributedString.Key: Any] = [
-        NSAttributedString.Key(kCTFontAttributeName as String): font,
-        NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
-        .kern: kern
-    ]
-    let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
-    ctx.saveGState()
-    ctx.textPosition = CGPoint(x: x, y: baseline)
-    CTLineDraw(line, ctx)
-    ctx.restoreGState()
+func drawSquare(_ ctx: CGContext, x: CGFloat, top: CGFloat, size: CGFloat, canvas: CGSize, fill: CGColor) {
+    fillRect(ctx, topRect(x, top, size, size, canvas), fill)
 }
 
-func drawChip(_ ctx: CGContext, text: String, x: CGFloat, y: CGFloat, canvas: CGSize,
-              accent: CGColor = coral) {
-    let f = font("Rubik-Medium", 17)
-    let width = lineWidth(text, font: f) + 56
-    let rect = topRect(x, y, width, 42, canvas)
-    ctx.saveGState()
-    ctx.setFillColor(color("#121212"))
-    ctx.fill(rect)
-    ctx.setStrokeColor(border)
-    ctx.setLineWidth(1)
-    ctx.stroke(rect.insetBy(dx: 0.5, dy: 0.5))
-    ctx.setFillColor(accent)
-    ctx.fill(CGRect(x: rect.minX + 14, y: rect.midY - 3, width: 6, height: 6))
-    ctx.restoreGState()
-    drawLine(ctx, text, font: f, color: cream, x: rect.minX + 28, baseline: canvas.height - y - 27)
+func drawLabel(_ ctx: CGContext, _ text: String, x: CGFloat, top: CGFloat, canvas: CGSize,
+               accent: CGColor = coral, alpha: CGFloat = 1) {
+    drawSquare(ctx, x: x, top: top + 3, size: 9, canvas: canvas, fill: accent)
+    drawText(ctx, text, font: font("Rubik-SemiBold", 15), color: muted, x: x + 20, top: top,
+             canvas: canvas, kern: 2.6, alpha: alpha)
 }
 
 func drawWordmark(_ ctx: CGContext, text: String, x: CGFloat, top: CGFloat, size: CGFloat,
@@ -217,19 +184,33 @@ func drawWordmark(_ ctx: CGContext, text: String, x: CGFloat, top: CGFloat, size
     let f = font("Unbounded-SemiBold", size)
     let width = lineWidth(text, font: f)
     let drawX = centered ? x - width / 2 : x
-    let rect = topRect(drawX, top, width + 10, size * 1.5, canvas)
-    ctx.saveGState()
-    ctx.setAlpha(alpha)
-    drawParagraph(ctx, text, font: f, color: cream, rect: rect)
+    drawText(ctx, text, font: f, color: cream, x: drawX, top: top, canvas: canvas, alpha: alpha)
     let dotSize = max(8, size * 0.085)
     let dotX = drawX + width + size * 0.10
-    let dotY = canvas.height - top - size * 0.72
-    ctx.setFillColor(coral)
-    ctx.fill(CGRect(x: dotX, y: dotY, width: dotSize, height: dotSize))
+    let dotTop = top + size * 0.72 - dotSize
+    ctx.saveGState()
+    ctx.setAlpha(alpha)
+    fillRect(ctx, topRect(dotX, dotTop, dotSize, dotSize, canvas), coral)
     ctx.restoreGState()
 }
 
-// MARK: - Éasing
+@discardableResult
+func drawChip(_ ctx: CGContext, text: String, x: CGFloat, top: CGFloat, canvas: CGSize,
+              accent: CGColor, alpha: CGFloat = 1) -> CGFloat {
+    let f = font("Rubik-Medium", 16)
+    let width = lineWidth(text, font: f) + 52
+    let rect = topRect(x, top, width, 42, canvas)
+    ctx.saveGState()
+    ctx.setAlpha(alpha)
+    fillRect(ctx, rect, panel)
+    strokeRect(ctx, rect, border)
+    fillRect(ctx, topRect(x + 14, top + 17, 8, 8, canvas), accent)
+    ctx.restoreGState()
+    drawText(ctx, text, font: f, color: cream, x: x + 30, top: top + 11, canvas: canvas, alpha: alpha)
+    return width
+}
+
+// MARK: - Easing
 
 func clamp01(_ value: Double) -> Double { min(max(value, 0), 1) }
 
@@ -243,193 +224,218 @@ func smoothstep(_ edge0: Double, _ edge1: Double, _ value: Double) -> Double {
     return x * x * (3 - 2 * x)
 }
 
-func sceneAlpha(_ time: Double, start: Double, end: Double, fadeIn: Double = 0.5, fadeOut: Double = 0.4) -> Double {
+func sceneAlpha(_ time: Double, start: Double, end: Double, fadeIn: Double = 0.35, fadeOut: Double = 0.25) -> Double {
     guard time >= start, time <= end else { return 0 }
     return min(smoothstep(start, start + fadeIn, time), 1 - smoothstep(end - fadeOut, end, time))
 }
 
-// MARK: - Visuel d'accueil
+// MARK: - Hero image
 
 func drawHero(_ ctx: CGContext, size: CGSize) {
-    drawBackground(ctx, size: size, time: 0)
+    fillRect(ctx, CGRect(origin: .zero, size: size), ink)
 
-    let labelFont = font("Rubik-SemiBold", 15)
-    drawParagraph(ctx, "MACOS MENU BAR APP", font: labelFont, color: coral,
-                  rect: topRect(110, 112, 600, 30, size), kern: 3.2)
+    drawLabel(ctx, "MACOS MENU BAR APP", x: 96, top: 92, canvas: size)
+    drawWordmark(ctx, text: "guez", x: 92, top: 132, size: 150, canvas: size)
 
-    drawWordmark(ctx, text: "guez", x: 104, top: 146, size: 138, canvas: size)
-
-    drawParagraph(ctx, "Your AI plans, at a glance.", font: font("Rubik-Medium", 42), color: cream,
-                  rect: topRect(110, 350, 720, 60, size))
+    fillRect(ctx, topRect(96, 344, 56, 4, size), coral)
+    drawText(ctx, "Your AI plans, at a glance.", font: font("Rubik-Medium", 44), color: cream,
+             x: 96, top: 372, canvas: size)
     drawParagraph(ctx,
                   "Remaining usage for RouterPlus, OpenCode Go, OpenRouter and Grok Ultra. Keys stay in the macOS Keychain.",
-                  font: font("Rubik-Regular", 22), color: muted,
-                  rect: topRect(110, 416, 640, 110, size), lineSpacing: 7)
+                  font: font("Rubik-Regular", 21), color: muted,
+                  rect: topRect(96, 440, 600, 100, size), lineSpacing: 7)
 
-    drawChip(ctx, text: "Keychain", x: 110, y: 536, canvas: size, accent: ok)
-    drawChip(ctx, text: "No telemetry", x: 276, y: 536, canvas: size, accent: warning)
-    drawChip(ctx, text: "Open source · MIT", x: 494, y: 536, canvas: size, accent: coral)
+    var chipX: CGFloat = 96
+    for (text, accent) in [("Keychain", up), ("No telemetry", cream), ("Open source · MIT", coral)] {
+        chipX += drawChip(ctx, text: text, x: chipX, top: 560, canvas: size, accent: accent) + 14
+    }
 
-    // Barre des menus et panneau de survol réels.
-    let barRect = topRect(110, 628, 508, 44, size)
-    drawImage(ctx, barImage, in: barRect, shadow: false, borderColor: border)
-    let hoverRect = topRect(110, 696, 736, 188, size)
-    drawImage(ctx, hoverImage, in: hoverRect, shadow: true, borderColor: border)
+    drawText(ctx, "MENU BAR", font: font("Rubik-SemiBold", 13), color: faint, x: 96, top: 656,
+             canvas: size, kern: 2.2)
+    let barRect = topRect(96, 682, 508, 44, size)
+    drawFlatImage(ctx, barImage, in: barRect)
 
-    // Popover réel à droite.
-    let popBox = topRect(1030, 66, 490, 768, size)
+    // Vertical rule between the editorial column and the real popover.
+    fillRect(ctx, topRect(932, 80, 1, 740, size), border)
+
+    let popBox = topRect(1010, 80, 494, 740, size)
     let popRect = fitRect(image: popoverImage, in: popBox)
-    drawImage(ctx, popoverImage, in: popRect, shadow: true, borderColor: border)
+    drawFlatImage(ctx, popoverImage, in: popRect)
+
+    fillRect(ctx, topRect(96, 812, 1408, 1, size), border)
+    drawText(ctx, "guez · macOS menu bar app", font: font("Rubik-Regular", 15), color: faint,
+             x: 96, top: 836, canvas: size)
+    drawText(ctx, "Open source · MIT", font: font("Rubik-Regular", 15), color: faint,
+             x: 1350, top: 836, canvas: size)
 }
 
-// MARK: - Scènes vidéo
+// MARK: - Video scenes
 
 let videoWidth = 1920
 let videoHeight = 1080
 let videoSize = CGSize(width: videoWidth, height: videoHeight)
-let fps: Int32 = 30
-let duration: Double = 21.0
+let fps: Int32 = 60
+let duration: Double = 24.0
+let sceneLength: Double = 4.0
 
-func drawCaption(_ ctx: CGContext, title: String, subtitle: String, alpha: Double, slide: CGFloat) {
+func drawCaption(_ ctx: CGContext, index: String, title: String, subtitle: String,
+                 alpha: Double, slide: CGFloat) {
     guard alpha > 0.001 else { return }
-    ctx.saveGState()
-    ctx.setAlpha(CGFloat(alpha))
-    drawParagraph(ctx, title, font: font("Unbounded-SemiBold", 50), color: cream,
-                  rect: topRect(120, 86 + slide, 1680, 80, videoSize))
-    drawParagraph(ctx, subtitle, font: font("Rubik-Regular", 26), color: muted,
-                  rect: topRect(122, 172 + slide, 1680, 50, videoSize))
-    ctx.restoreGState()
+    let a = CGFloat(alpha)
+    drawLabel(ctx, "\(index) / 06", x: 96, top: 84 + slide, canvas: videoSize, alpha: a)
+    drawText(ctx, title, font: font("Unbounded-SemiBold", 50), color: cream,
+             x: 96, top: 122 + slide, canvas: videoSize, alpha: a)
+    drawText(ctx, subtitle, font: font("Rubik-Regular", 25), color: muted,
+             x: 98, top: 204 + slide, canvas: videoSize, alpha: a)
+}
+
+func drawFooter(_ ctx: CGContext, time: Double) {
+    fillRect(ctx, topRect(96, 1004, 1728, 1, videoSize), border)
+    drawText(ctx, "guez · macOS menu bar app", font: font("Rubik-Regular", 15), color: faint,
+             x: 96, top: 1024, canvas: videoSize)
+    drawText(ctx, "Open source · MIT", font: font("Rubik-Regular", 15), color: faint,
+             x: 1684, top: 1024, canvas: videoSize)
+    let progress = CGFloat(clamp01(time / duration))
+    fillRect(ctx, topRect(0, 1074, CGFloat(videoWidth) * progress, 4, videoSize), coral)
 }
 
 func drawVideoFrame(_ ctx: CGContext, time: Double) {
-    drawBackground(ctx, size: videoSize, time: time)
+    fillRect(ctx, CGRect(origin: .zero, size: videoSize), ink)
 
-    // Scène 1 : introduction.
-    let introAlpha = sceneAlpha(time, start: 0.0, end: 3.2, fadeIn: 0.7, fadeOut: 0.45)
+    // Scene 1: intro.
+    let introAlpha = sceneAlpha(time, start: 0.0, end: sceneLength)
     if introAlpha > 0.001 {
-        let slide = CGFloat((1 - easeOutCubic(clamp01(time / 0.9))) * 26)
-        ctx.saveGState()
-        ctx.setAlpha(CGFloat(introAlpha))
-        drawParagraph(ctx, "MACOS MENU BAR APP", font: font("Rubik-SemiBold", 18), color: coral,
-                      rect: topRect(0, 250 + slide, 1920, 30, videoSize), alignment: .center, kern: 4)
-        drawWordmark(ctx, text: "guez", x: 960, top: 300 + slide, size: 190, canvas: videoSize,
-                     alpha: CGFloat(introAlpha), centered: true)
-        drawParagraph(ctx, "Your AI plans, at a glance.", font: font("Rubik-Medium", 46), color: cream,
-                      rect: topRect(0, 570 + slide, 1920, 70, videoSize), alignment: .center)
-        drawParagraph(ctx, "Remaining usage for four providers, right in your menu bar.",
-                      font: font("Rubik-Regular", 26), color: muted,
-                      rect: topRect(0, 650 + slide, 1920, 50, videoSize), alignment: .center)
+        let slide = CGFloat((1 - easeOutCubic(clamp01(time / 0.8))) * 22)
+        let a = CGFloat(introAlpha)
+        drawLabel(ctx, "MACOS MENU BAR APP", x: 96, top: 196 + slide, canvas: videoSize, alpha: a)
+        drawWordmark(ctx, text: "guez", x: 960, top: 248 + slide, size: 210, canvas: videoSize,
+                     alpha: a, centered: true)
+        drawCenteredText(ctx, "Your AI plans, at a glance.", font: font("Rubik-Medium", 48), color: cream,
+                         centerX: 960, top: 560 + slide, canvas: videoSize, alpha: a)
+        drawCenteredText(ctx, "Remaining usage for four providers, right in your menu bar.",
+                         font: font("Rubik-Regular", 26), color: muted,
+                         centerX: 960, top: 640 + slide, canvas: videoSize, alpha: a)
         let barRect = topRect(960 - 381, 760 + slide, 762, 66, videoSize)
-        drawImage(ctx, barImage, in: barRect, alpha: CGFloat(introAlpha), shadow: false, borderColor: border)
-        ctx.restoreGState()
+        drawFlatImage(ctx, barImage, in: barRect, alpha: a)
     }
 
-    // Scène 2 : barre des menus et survol.
-    let hoverAlpha = sceneAlpha(time, start: 3.2, end: 6.8)
+    // Scene 2: menu bar and hover.
+    let hoverStart = sceneLength
+    let hoverAlpha = sceneAlpha(time, start: hoverStart, end: hoverStart + sceneLength)
     if hoverAlpha > 0.001 {
-        let slide = CGFloat((1 - easeOutCubic(clamp01((time - 3.2) / 0.7))) * 34)
-        drawCaption(ctx, title: "Menu bar & hover",
+        let slide = CGFloat((1 - easeOutCubic(clamp01((time - hoverStart) / 0.6))) * 24)
+        let a = CGFloat(hoverAlpha)
+        drawCaption(ctx, index: "01", title: "Menu bar & hover",
                     subtitle: "Remaining usage at a glance. Hover for the details.",
                     alpha: hoverAlpha, slide: slide)
-        let barRect = topRect(960 - 381, 286 + slide, 762, 66, videoSize)
-        drawImage(ctx, barImage, in: barRect, alpha: CGFloat(hoverAlpha), shadow: false, borderColor: border)
-        let hoverRect = topRect(960 - 552, 430 + slide, 1104, 282, videoSize)
-        drawImage(ctx, hoverImage, in: hoverRect, alpha: CGFloat(hoverAlpha), shadow: true, borderColor: border)
+        let barRect = topRect(960 - 381, 300 + slide, 762, 66, videoSize)
+        drawFlatImage(ctx, barImage, in: barRect, alpha: a)
+        let hoverRect = topRect(960 - 552, 448 + slide, 1104, 282, videoSize)
+        drawFlatImage(ctx, hoverImage, in: hoverRect, alpha: a)
     }
 
-    // Scène 3 : popover complet.
-    let popAlpha = sceneAlpha(time, start: 6.8, end: 10.8)
+    // Scene 3: full popover.
+    let popStart = sceneLength * 2
+    let popAlpha = sceneAlpha(time, start: popStart, end: popStart + sceneLength)
     if popAlpha > 0.001 {
-        let slide = CGFloat((1 - easeOutCubic(clamp01((time - 6.8) / 0.7))) * 34)
-        drawCaption(ctx, title: "Every plan in one popover",
+        let slide = CGFloat((1 - easeOutCubic(clamp01((time - popStart) / 0.6))) * 24)
+        let a = CGFloat(popAlpha)
+        drawCaption(ctx, index: "02", title: "Every plan in one popover",
                     subtitle: "Meters, reset times, errors and credit balance.",
                     alpha: popAlpha, slide: slide)
-        ctx.saveGState()
-        ctx.setAlpha(CGFloat(popAlpha))
         let items: [(String, String, CGColor)] = [
-            ("RouterPlus Pass", "Monthly DeepSeek Pass", ok),
-            ("OpenCode Go", "5 h · week · month windows", warning),
-            ("OpenRouter", "Key or workspace limits", critical),
+            ("RouterPlus Pass", "Monthly DeepSeek Pass", up),
+            ("OpenCode Go", "5 h · week · month windows", cream),
+            ("OpenRouter", "Key or workspace limits", down),
             ("Grok Ultra", "Weekly Ultra pool", coral)
         ]
-        var y: CGFloat = 330 + slide
+        var y: CGFloat = 320 + slide
         for (name, detail, accent) in items {
-            let rect = topRect(120, y, 640, 92, videoSize)
-            ctx.setFillColor(surface)
-            ctx.fill(rect)
-            ctx.setStrokeColor(border)
-            ctx.setLineWidth(1)
-            ctx.stroke(rect.insetBy(dx: 0.5, dy: 0.5))
-            ctx.setFillColor(accent)
-            ctx.fill(CGRect(x: rect.minX + 24, y: rect.midY - 5, width: 10, height: 10))
-            drawParagraph(ctx, name, font: font("Rubik-SemiBold", 28), color: cream,
-                          rect: topRect(190, y + 16, 540, 40, videoSize))
-            drawParagraph(ctx, detail, font: font("Rubik-Regular", 20), color: muted,
-                          rect: topRect(190, y + 52, 540, 30, videoSize))
-            y += 112
+            let rect = topRect(96, y, 700, 108, videoSize)
+            ctx.saveGState()
+            ctx.setAlpha(a)
+            fillRect(ctx, rect, panel)
+            strokeRect(ctx, rect, border)
+            fillRect(ctx, topRect(120, y + 30, 10, 10, videoSize), accent)
+            ctx.restoreGState()
+            drawText(ctx, name, font: font("Rubik-SemiBold", 28), color: cream,
+                     x: 152, top: y + 20, canvas: videoSize, alpha: a)
+            drawText(ctx, detail, font: font("Rubik-Regular", 20), color: muted,
+                     x: 152, top: y + 62, canvas: videoSize, alpha: a)
+            y += 128
         }
-        ctx.restoreGState()
-        let popBox = topRect(1180, 84, 600, 930, videoSize)
+        let popBox = topRect(1180, 80, 610, 900, videoSize)
         let popRect = fitRect(image: popoverImage, in: popBox)
-        drawImage(ctx, popoverImage, in: popRect, alpha: CGFloat(popAlpha), shadow: true, borderColor: border)
+        drawFlatImage(ctx, popoverImage, in: popRect, alpha: a)
     }
 
-    // Scène 4 : personnalisation.
-    let settingsAlpha = sceneAlpha(time, start: 10.8, end: 14.8)
+    // Scene 4: customization.
+    let settingsStart = sceneLength * 3
+    let settingsAlpha = sceneAlpha(time, start: settingsStart, end: settingsStart + sceneLength)
     if settingsAlpha > 0.001 {
-        let slide = CGFloat((1 - easeOutCubic(clamp01((time - 10.8) / 0.7))) * 34)
-        drawCaption(ctx, title: "Make it yours",
+        let slide = CGFloat((1 - easeOutCubic(clamp01((time - settingsStart) / 0.6))) * 24)
+        let a = CGFloat(settingsAlpha)
+        drawCaption(ctx, index: "03", title: "Make it yours",
                     subtitle: "Order, badges, thresholds, colors and refresh interval.",
                     alpha: settingsAlpha, slide: slide)
-        let leftBox = topRect(160, 300 + slide, 760, 570, videoSize)
-        let rightBox = topRect(1000, 300 + slide, 760, 570, videoSize)
-        drawImage(ctx, plansImage, in: fitRect(image: plansImage, in: leftBox),
-                  alpha: CGFloat(settingsAlpha), shadow: true, borderColor: border)
-        drawImage(ctx, colorsImage, in: fitRect(image: colorsImage, in: rightBox),
-                  alpha: CGFloat(settingsAlpha), shadow: true, borderColor: border)
+        let leftBox = topRect(120, 310 + slide, 800, 600, videoSize)
+        let rightBox = topRect(1000, 310 + slide, 800, 600, videoSize)
+        drawFlatImage(ctx, plansImage, in: fitRect(image: plansImage, in: leftBox), alpha: a)
+        drawFlatImage(ctx, colorsImage, in: fitRect(image: colorsImage, in: rightBox), alpha: a)
     }
 
-    // Scène 5 : stockage des clés.
-    let accountsAlpha = sceneAlpha(time, start: 14.8, end: 18.8)
+    // Scene 5: key storage.
+    let accountsStart = sceneLength * 4
+    let accountsAlpha = sceneAlpha(time, start: accountsStart, end: accountsStart + sceneLength)
     if accountsAlpha > 0.001 {
-        let slide = CGFloat((1 - easeOutCubic(clamp01((time - 14.8) / 0.7))) * 34)
-        drawCaption(ctx, title: "Keys in the macOS Keychain",
+        let slide = CGFloat((1 - easeOutCubic(clamp01((time - accountsStart) / 0.6))) * 24)
+        let a = CGFloat(accountsAlpha)
+        drawCaption(ctx, index: "04", title: "Keys in the macOS Keychain",
                     subtitle: "Or environment variables, 1Password, Bitwarden, pass, any command.",
                     alpha: accountsAlpha, slide: slide)
-        let leftBox = topRect(160, 300 + slide, 760, 570, videoSize)
-        let rightBox = topRect(1000, 300 + slide, 760, 570, videoSize)
-        drawImage(ctx, accountsImage, in: fitRect(image: accountsImage, in: leftBox),
-                  alpha: CGFloat(accountsAlpha), shadow: true, borderColor: border)
-        drawImage(ctx, accountsCommandImage, in: fitRect(image: accountsCommandImage, in: rightBox),
-                  alpha: CGFloat(accountsAlpha), shadow: true, borderColor: border)
+        let leftBox = topRect(120, 310 + slide, 800, 600, videoSize)
+        let rightBox = topRect(1000, 310 + slide, 800, 600, videoSize)
+        drawFlatImage(ctx, accountsImage, in: fitRect(image: accountsImage, in: leftBox), alpha: a)
+        drawFlatImage(ctx, accountsCommandImage, in: fitRect(image: accountsCommandImage, in: rightBox), alpha: a)
     }
 
-    // Scène 6 : conclusion.
-    let outroAlpha = sceneAlpha(time, start: 18.8, end: 21.0, fadeIn: 0.6, fadeOut: 0.4)
+    // Scene 6: outro.
+    let outroStart = sceneLength * 5
+    let outroAlpha = sceneAlpha(time, start: outroStart, end: duration)
     if outroAlpha > 0.001 {
-        let slide = CGFloat((1 - easeOutCubic(clamp01((time - 18.8) / 0.8))) * 24)
-        ctx.saveGState()
-        ctx.setAlpha(CGFloat(outroAlpha))
-        drawWordmark(ctx, text: "guez", x: 960, top: 300 + slide, size: 170, canvas: videoSize,
-                     alpha: CGFloat(outroAlpha), centered: true)
-        drawParagraph(ctx, "Open source · MIT · macOS 14+", font: font("Rubik-Medium", 40), color: cream,
-                      rect: topRect(0, 570 + slide, 1920, 60, videoSize), alignment: .center)
-        drawParagraph(ctx, "No telemetry. No plaintext keys.", font: font("Rubik-Regular", 28), color: muted,
-                      rect: topRect(0, 650 + slide, 1920, 50, videoSize), alignment: .center)
-        ctx.restoreGState()
+        let slide = CGFloat((1 - easeOutCubic(clamp01((time - outroStart) / 0.7))) * 20)
+        let a = CGFloat(outroAlpha)
+        drawWordmark(ctx, text: "guez", x: 960, top: 268 + slide, size: 190, canvas: videoSize,
+                     alpha: a, centered: true)
+        drawCenteredText(ctx, "Open source · MIT · macOS 14+", font: font("Rubik-Medium", 42), color: cream,
+                         centerX: 960, top: 560 + slide, canvas: videoSize, alpha: a)
+        drawCenteredText(ctx, "No telemetry. No plaintext keys.", font: font("Rubik-Regular", 28), color: muted,
+                         centerX: 960, top: 640 + slide, canvas: videoSize, alpha: a)
+        let chipFont = font("Rubik-Medium", 16)
+        let chipTexts = ["Keychain", "No telemetry", "MIT license"]
+        let chipWidths = chipTexts.map { lineWidth($0, font: chipFont) + 52 }
+        let total = chipWidths.reduce(0, +) + 14 * CGFloat(chipTexts.count - 1)
+        var chipX = 960 - total / 2
+        for (index, text) in chipTexts.enumerated() {
+            let accent = [up, cream, coral][index]
+            drawChip(ctx, text: text, x: chipX, top: 760 + slide, canvas: videoSize, accent: accent, alpha: a)
+            chipX += chipWidths[index] + 14
+        }
     }
+
+    drawFooter(ctx, time: time)
 }
 
-// MARK: - Rendu PNG
+// MARK: - PNG output
 
 func writePNG(_ image: CGImage, to url: URL) {
     guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
-        print("Impossible d'écrire : \(url.path)")
+        print("Cannot write: \(url.path)")
         exit(1)
     }
     CGImageDestinationAddImage(destination, image, nil)
     guard CGImageDestinationFinalize(destination) else {
-        print("Échec d'écriture : \(url.path)")
+        print("Write failed: \(url.path)")
         exit(1)
     }
 }
@@ -441,17 +447,17 @@ func renderHero() {
     guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                               bytesPerRow: width * 4, space: space,
                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
-        print("Contexte hero impossible")
+        print("Cannot create hero context")
         exit(1)
     }
     drawHero(ctx, size: CGSize(width: width, height: height))
     guard let image = ctx.makeImage() else {
-        print("Image hero impossible")
+        print("Cannot create hero image")
         exit(1)
     }
     let url = shotsDir.appendingPathComponent("hero.png")
     writePNG(image, to: url)
-    print("Hero : \(url.path)")
+    print("Hero: \(url.path)")
 }
 
 func renderPoster() {
@@ -461,26 +467,26 @@ func renderPoster() {
     guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                               bytesPerRow: width * 4, space: space,
                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
-        print("Contexte affiche impossible")
+        print("Cannot create poster context")
         exit(1)
     }
-    drawVideoFrame(ctx, time: 8.2)
+    drawVideoFrame(ctx, time: 9.8)
     guard let image = ctx.makeImage() else {
-        print("Image affiche impossible")
+        print("Cannot create poster image")
         exit(1)
     }
     let url = mediaDir.appendingPathComponent("guez-demo-poster.png")
     writePNG(image, to: url)
-    print("Affiche : \(url.path)")
+    print("Poster: \(url.path)")
 }
 
-// MARK: - Vidéo
+// MARK: - Video
 
 func renderVideo() {
     let url = mediaDir.appendingPathComponent("guez-demo.mp4")
     try? FileManager.default.removeItem(at: url)
     guard let writer = try? AVAssetWriter(outputURL: url, fileType: .mp4) else {
-        print("AVAssetWriter impossible")
+        print("Cannot create AVAssetWriter")
         exit(1)
     }
     let settings: [String: Any] = [
@@ -490,7 +496,7 @@ func renderVideo() {
         AVVideoCompressionPropertiesKey: [
             AVVideoAverageBitRateKey: 8_000_000,
             AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
-            AVVideoMaxKeyFrameIntervalKey: 60
+            AVVideoMaxKeyFrameIntervalKey: 120
         ]
     ]
     let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
@@ -505,7 +511,7 @@ func renderVideo() {
     )
     writer.add(input)
     guard writer.startWriting() else {
-        print("Échec du démarrage vidéo : \(writer.error?.localizedDescription ?? "inconnu")")
+        print("Cannot start video: \(writer.error?.localizedDescription ?? "unknown")")
         exit(1)
     }
     writer.startSession(atSourceTime: .zero)
@@ -546,9 +552,9 @@ func renderVideo() {
     writer.finishWriting { semaphore.signal() }
     semaphore.wait()
     if writer.status == .completed {
-        print("Vidéo : \(url.path) (\(totalFrames) images, \(duration) s)")
+        print("Video: \(url.path) (\(totalFrames) frames, \(duration) s)")
     } else {
-        print("Échec vidéo : \(writer.error?.localizedDescription ?? "inconnu")")
+        print("Video failed: \(writer.error?.localizedDescription ?? "unknown")")
         exit(1)
     }
 }

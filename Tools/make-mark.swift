@@ -2,8 +2,8 @@ import Foundation
 import AppKit
 import CoreText
 
-// Génère la marque guez pour la barre compacte : « g » Rubik ExtraBold + point, noir sur alpha (image template).
-// Usage : make-mark <sortie.png> <chemin_Rubik-ExtraBold.ttf>
+// Generates the compact bar mark: Rubik ExtraBold "g" + dot, black on alpha (template image).
+// Usage: make-mark <output.png> <path_to_Rubik-ExtraBold.ttf>
 
 let args = Array(CommandLine.arguments.dropFirst())
 guard args.count >= 2 else {
@@ -35,7 +35,7 @@ ctx.imageInterpolation = .high
 let s = CGFloat(size)
 let black = NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
 
-// Lettre « g » centrée optiquement.
+// Optically centered "g".
 let fontSize = 46.0
 let letterFont = NSFont(name: font.fontName, size: fontSize) ?? NSFont.systemFont(ofSize: fontSize, weight: .heavy)
 let letter = NSAttributedString(string: "g", attributes: [
@@ -47,7 +47,7 @@ let origin = NSPoint(x: (s - bounds.width) / 2 - bounds.minX - 1.0,
                      y: (s - bounds.height) / 2 - bounds.minY - 1.0)
 letter.draw(at: origin)
 
-// Point signature en haut à droite.
+// Signature dot at top right.
 let dotSize: CGFloat = 9.5
 let dotRect = NSRect(x: s * 0.70, y: s * 0.70, width: dotSize, height: dotSize)
 black.setFill()

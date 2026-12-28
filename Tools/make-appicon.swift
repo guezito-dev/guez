@@ -2,8 +2,8 @@ import Foundation
 import AppKit
 import CoreText
 
-// Génère l'icône de l'app guez (iconset macOS) : carré sombre, « g » Rubik ExtraBold crème, point corail.
-// Usage : make-appicon <dossier_iconset> <chemin_Rubik-ExtraBold.ttf>
+// Generates the guez app icon (macOS iconset): dark square, cream Rubik ExtraBold "g", coral dot.
+// Usage: make-appicon <iconset_dir> <path_to_Rubik-ExtraBold.ttf>
 
 let args = Array(CommandLine.arguments.dropFirst())
 guard args.count >= 2 else {
@@ -32,7 +32,7 @@ func drawIcon(size: Int) -> NSBitmapImageRep? {
     let s = CGFloat(size)
     let scale = s / 1024.0
 
-    // Fond arrondi, marge de grille macOS.
+    // Rounded background, macOS icon grid margin.
     let inset: CGFloat = 100 * scale
     let rect = NSRect(x: inset, y: inset, width: s - inset * 2, height: s - inset * 2)
     let radius: CGFloat = 186 * scale
@@ -43,7 +43,7 @@ func drawIcon(size: Int) -> NSBitmapImageRep? {
     bg.lineWidth = max(1, 7 * scale)
     bg.stroke()
 
-    // Lettre « g » centrée optiquement.
+    // Optically centered "g".
     let fontSize = 610 * scale
     let letterFont = NSFont(name: font.fontName, size: fontSize) ?? NSFont.systemFont(ofSize: fontSize, weight: .heavy)
     let letter = NSAttributedString(string: "g", attributes: [
@@ -55,7 +55,7 @@ func drawIcon(size: Int) -> NSBitmapImageRep? {
                          y: (s - bounds.height) / 2 - bounds.minY - 8 * scale)
     letter.draw(at: origin)
 
-    // Point corail, signature de la marque.
+    // Coral dot, brand signature.
     let dotSize = 118 * scale
     let dotRect = NSRect(x: s * 0.665, y: s * 0.665, width: dotSize, height: dotSize)
     NSColor(srgbRed: 0xE2 / 255.0, green: 0x66 / 255.0, blue: 0x4B / 255.0, alpha: 1).setFill()

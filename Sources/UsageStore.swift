@@ -93,7 +93,7 @@ final class UsageStore: ObservableObject {
         }
     }
 
-    // MARK: Cycle de vie
+    // MARK: Lifecycle
 
     func start() {
         guard !didStart, !isDemo else { return }
@@ -104,14 +104,6 @@ final class UsageStore: ObservableObject {
         ) { [weak self] _ in
             Task { @MainActor in self?.refreshAll() }
         }
-        Task { [weak self] in
-            guard let self else { return }
-            await self.bootstrap()
-        }
-    }
-
-    private func bootstrap() async {
-        // Aucun import automatique : les clés viennent du Trousseau macOS ou des commandes configurées.
         refreshAll()
     }
 
@@ -155,9 +147,6 @@ final class UsageStore: ObservableObject {
             if needsFetch { refreshAll() }
         }
 
-        if old.providers != finalConfig.providers && old.providers.map({ $0.id }) != finalConfig.providers.map({ $0.id }) {
-            // L'ordre a changé : rien à recharger, l'aperçu et la barre sont reconstruits ci-dessous.
-        }
         rebuildSnapshot()
     }
 
@@ -174,7 +163,7 @@ final class UsageStore: ObservableObject {
         config.providers = providers
     }
 
-    /// Réordonne par glisser-déposer : place `id` à la position de `targetID`.
+    /// Reorders by drag and drop: moves `id` to `targetID`'s position.
     func moveProvider(_ id: ProviderID, to targetID: ProviderID) {
         guard id != targetID,
               let from = config.providers.firstIndex(where: { $0.id == id }),
@@ -197,7 +186,7 @@ final class UsageStore: ObservableObject {
         timer = newTimer
     }
 
-    // MARK: Actualisation
+    // MARK: Refresh
 
     func refreshAll() {
         guard !isDemo else { return }
@@ -221,7 +210,7 @@ final class UsageStore: ObservableObject {
         guard !isDemo else { return }
         if isRefreshing {
             while isRefreshing {
-                try? await Task.sleep(nanoseconds: 100_000_000)
+                try? await Task.sleep(nanoseconds: 50_000_000)
             }
             return
         }
@@ -327,7 +316,7 @@ final class UsageStore: ObservableObject {
         }
     }
 
-    // MARK: Ouverture à la connexion
+    // MARK: Launch at login
 
     func setLaunchAtLogin(_ enabled: Bool) {
         loginItemError = nil
@@ -347,9 +336,9 @@ final class UsageStore: ObservableObject {
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
-    // MARK: Aides pour l'interface
+    // MARK: UI helpers
 
-    /// Premier lancement sans clé ni CLI détecté : le popover affiche un guide de configuration.
+    /// First launch with no key or CLI detected: the popover shows a setup guide.
     var needsSetup: Bool {
         if credentials.isConfigured { return false }
         if openCodeCLIPath != nil || grokCLIPath != nil { return false }

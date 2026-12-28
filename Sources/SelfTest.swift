@@ -77,7 +77,7 @@ enum SelfTest {
         L10n.shared.set(.fr)
         var config = AppConfig.default
 
-        // MARK: Seuils de santé
+        // MARK: Health thresholds
         c.equal(HealthRules.level(remainingPercent: 80, limited: false, config: config), .ok, "80 % reste sain")
         c.equal(HealthRules.level(remainingPercent: 36, limited: false, config: config), .ok, "36 % reste sain")
         c.equal(HealthRules.level(remainingPercent: 35, limited: false, config: config), .warning, "35 % en alerte")
@@ -94,7 +94,7 @@ enum SelfTest {
         c.equal(HealthRules.level(remainingPercent: 25, limited: false, config: customConfig), .warning, "seuil critique personnalisé borne haute")
         c.equal(HealthRules.level(remainingPercent: 20, limited: false, config: customConfig), .critical, "seuil critique personnalisé")
 
-        // MARK: Barre, mode reste
+        // MARK: Bar, remaining mode
         var readings: [ProviderID: ProviderReading] = [
             .openCodeGo: reading(provider: .openCodeGo, remaining: 0, used: 100, limited: true),
             .routerPlus: reading(provider: .routerPlus, remaining: 92.917),
@@ -109,14 +109,14 @@ enum SelfTest {
         c.equal(BarBuilder.plainText(segments, separator: .dot), "GO 0%  ·  RP 93%  ·  OR 76%  ·  GK 98%", "texte brut point médian")
         c.equal(BarBuilder.plainText(segments, separator: .pipe), "GO 0%  |  RP 93%  |  OR 76%  |  GK 98%", "texte brut barre")
 
-        // MARK: Barre, mode utilisé (couleur toujours sur le reste)
+        // MARK: Bar, used mode (color still follows remaining)
         config.displayMode = .used
         let usedSegments = BarBuilder.segments(config: config, readings: readings)
         c.equal(usedSegments.map { $0.text }, ["100%", "7%", "24%", "2%"], "textes en mode utilisé")
         c.equal(usedSegments.map { $0.level }, [.critical, .ok, .ok, .ok], "couleurs en mode utilisé")
         config.displayMode = .remaining
 
-        // MARK: Filtre
+        // MARK: Filter
         config.filterEnabled = true
         config.filterMaxRemaining = 25
         let filtered = BarBuilder.segments(config: config, readings: readings)
@@ -155,7 +155,7 @@ enum SelfTest {
         let noLimit = BarBuilder.segments(config: config, readings: readings)
         c.equal(noLimit.first(where: { $0.provider == .openRouter }), seg(.openRouter, "--", .unknown), "sans plafond : tirets")
 
-        // MARK: Sigles et cas dégénérés
+        // MARK: Badges and edge cases
         c.equal(BarBuilder.sanitizedBadge("  GROKEXTRA ", fallback: "GK"), "GROK", "sigle tronqué à 4 caractères")
         c.equal(BarBuilder.sanitizedBadge("   ", fallback: "GK"), "GK", "sigle vide remplacé")
         c.equal(BarBuilder.sanitizedBadge("GO", fallback: "X"), "GO", "sigle court conservé")
@@ -176,7 +176,7 @@ enum SelfTest {
         c.equal(reorderedSegments.map { $0.text }, ["98%", "--", "93%"], "ordre personnalisé et forfait désactivé")
         c.equal(reorderedSegments.map { $0.provider }, [.grokUltra, .openRouter, .routerPlus], "icônes dans l'ordre personnalisé")
 
-        // MARK: Normalisation de la configuration
+        // MARK: Config normalization
         var messy = AppConfig.default
         messy.providers = [ProviderConfig(id: .openRouter, enabled: true, badge: "  OPENROUTER  ")]
         messy.warningThreshold = 10
@@ -225,7 +225,7 @@ enum SelfTest {
         customColors.okColorHex = "#3B82F6"
         c.equal(customColors.normalized().okColorHex, "#3B82F6", "couleur personnalisée conservée")
 
-        // MARK: Cycle RouterPlus
+        // MARK: RouterPlus cycle
         let cycleBefore = Formatting.passCycle(anchorDay: 27, now: Formatting.parseISO("2026-12-26T10:00:00Z")!)
         c.equal(Formatting.isoDateString(cycleBefore.start), "2026-11-27", "cycle avant l'ancre : début")
         c.equal(Formatting.isoDateString(cycleBefore.end), "2026-12-27", "cycle avant l'ancre : fin")
@@ -239,7 +239,7 @@ enum SelfTest {
         c.equal(Formatting.isoDateString(cycleFirst.start), "2027-01-01", "cycle ancré au 1er : début")
         c.equal(Formatting.isoDateString(cycleFirst.end), "2027-02-01", "cycle ancré au 1er : fin")
 
-        // MARK: Coût RouterPlus Pass
+        // MARK: RouterPlus Pass cost
         c.close(Formatting.passCostUSD(inputTokens: 426_741_730, cachedInputTokens: 414_247_808, outputTokens: 2_183_254),
                 8.853568248, 1e-9, "coût Pass sur les tokens réels du jour")
         c.close(Formatting.passCostUSD(inputTokens: 0, cachedInputTokens: 0, outputTokens: 0), 0, 1e-12, "coût nul")
@@ -407,7 +407,7 @@ enum SelfTest {
         do { _ = try GrokProvider.parse("{\"status\":\"ok\",\"plan\":\"Ultra\"}".data(using: .utf8)!) } catch { grokMissing = true }
         c.check(grokMissing, "Grok : usedPercent absent lève une erreur")
 
-        // MARK: Formatage
+        // MARK: Formatting
         c.equal(Formatting.barPercent(92.917), "93%", "pourcentage compact")
         c.equal(Formatting.barPercent(-4), "0%", "pourcentage compact borné bas")
         c.equal(Formatting.barPercent(140), "100%", "pourcentage compact borné haut")
@@ -436,14 +436,14 @@ enum SelfTest {
         c.equal(Formatting.parseISO("2026-12-27"), Formatter.isoDay.date(from: "2026-12-27"), "date simple AAAA-MM-JJ")
         c.equal(Formatting.isoDateString(cycle.start), "2026-12-27", "date ISO UTC")
 
-        // MARK: Application des erreurs sur un cache existant
+        // MARK: Applying errors to cached data
         var existing = reading(provider: .grokUltra, remaining: 80)
         existing.error = "Erreur réseau"
         c.equal(existing.hasData, true, "erreur sur donnée en cache : donnée conservée")
         c.equal(existing.remainingPercent, 80, "reste conservé malgré l'erreur")
         c.equal(existing.clearedError().error, nil, "erreur effacée avant écriture du cache")
 
-        // MARK: Polices, icônes et titre de la barre
+        // MARK: Fonts, icons and bar title
         FontRegistrar.registerBundledFonts()
         c.check(NSFont(name: "Rubik-ExtraBold", size: 12) != nil, "police Rubik ExtraBold enregistrée")
         c.check(NSFont(name: "Rubik-Regular", size: 12) != nil, "police Rubik Regular enregistrée")
@@ -479,7 +479,7 @@ enum SelfTest {
         c.check(title.string.contains("0%") && title.string.contains("93%"), "pourcentages présents dans le titre")
         c.check(!title.string.contains("GO") && !title.string.contains("RP"), "sigles absents du titre de la barre")
 
-        // MARK: Infobulle de la barre
+        // MARK: Bar tooltip
         let tipReadings: [ProviderID: ProviderReading] = [
             .openCodeGo: reading(provider: .openCodeGo, remaining: 0, used: 100, limited: true),
             .routerPlus: reading(provider: .routerPlus, remaining: 92.917),
@@ -512,7 +512,7 @@ enum SelfTest {
         let okTip = BarBuilder.tooltip(config: tipFiltered, readings: tipHealthy, segments: okSegments)
         c.equal(okTip, "guez\nTout est au-dessus du seuil", "infobulle : repli Tout OK")
 
-        // MARK: Barre compacte, marque guez et taille de police
+        // MARK: Compact bar, mark and font size
         c.equal(BarTitleRenderer.fontSize, 13.5, "taille de police de la barre augmentée")
         c.equal(BarTitleRenderer.baseFont().fontName, "Rubik-ExtraBold", "barre en Rubik ExtraBold")
         c.equal(CompactBarMode.always.resolved(for: nil), true, "barre compacte toujours")
@@ -537,7 +537,7 @@ enum SelfTest {
         c.equal(compactAttachments, 1, "barre compacte : une seule marque")
         c.equal(compactTitle.length, 1, "barre compacte : pas de texte de pourcentage")
 
-        // MARK: Infobulle moderne et palettes
+        // MARK: Hover panel and palettes
         c.equal(ProviderID.routerPlus.shortName, "RouterPlus", "nom court RouterPlus")
         c.equal(ProviderID.openCodeGo.shortName, "OpenCode Go", "nom court OpenCode Go")
         c.equal(ProviderID.openRouter.shortName, "OpenRouter", "nom court OpenRouter")
@@ -567,7 +567,7 @@ enum SelfTest {
             "palette guez insensible à la casse"
         )
 
-        // MARK: Panneau du popover rectangulaire
+        // MARK: Square popover panel
         let popoverVisible = NSRect(x: 0, y: 0, width: 1920, height: 1055)
         let popoverButton = NSRect(x: 1700, y: 1033, width: 60, height: 22)
         let popoverFrame = PopoverPlacement.frame(
@@ -592,7 +592,7 @@ enum SelfTest {
         )
         c.equal(popoverShort.origin.y, 6, "popover borné en bas de l'écran")
 
-        // MARK: Centrage de la fenêtre de réglages
+        // MARK: Settings window centering
         let centeredFull = WindowPlacement.centered(
             size: CGSize(width: 800, height: 600),
             in: NSRect(x: 0, y: 0, width: 1920, height: 1080)
@@ -606,7 +606,7 @@ enum SelfTest {
         c.equal(centeredVisible.origin.x, 560, "réglages centrés dans la zone visible")
         c.equal(centeredVisible.origin.y, 268, "réglages centrés hors Dock et barre des menus")
 
-        // MARK: Langue de l'interface
+        // MARK: Interface language
         c.equal(L10n.resolve(.fr), .fr, "langue forcée en français")
         c.equal(L10n.resolve(.en), .en, "langue forcée en anglais")
         c.equal(L10n.resolve(.system, preferred: "fr-FR"), .fr, "langue système française")
@@ -660,7 +660,7 @@ enum SelfTest {
         c.equal(T("Reste", "Remaining"), "Reste", "retour au français")
         c.equal(DisplayMode.remaining.label, "Reste", "libellé mode reste en français")
 
-        // MARK: Environnement des CLI enfants
+        // MARK: Child CLI environment
         let childEnv = ProcessRunner.childEnvironment(
             from: [
                 "HOME": "/Users/test",
@@ -676,8 +676,15 @@ enum SelfTest {
             ],
             home: "/Users/test",
             workingDirectory: "/Users/test/Library/Application Support/guez",
-            overrides: ["GUEZ_TEST_OVERRIDE": "ok"]
+            overrides: ["GUEZ_TEST_OVERRIDE": "ok"],
+            allowedEnvPrefixes: ["GROK_", "XAI_", "OPENROUTER_", "ROUTERPLUS_"]
         )
+        let strictEnv = ProcessRunner.childEnvironment(
+            from: ["HOME": "/Users/test", "GROK_TOKEN": "x"],
+            home: "/Users/test",
+            workingDirectory: "/Users/test/Library/Application Support/guez"
+        )
+        c.equal(strictEnv["GROK_TOKEN"], nil, "environnement enfant : préfixe non autorisé retiré")
         c.equal(childEnv["OPENCODE"], nil, "environnement enfant : OPENCODE retiré")
         c.equal(childEnv["OPENCODE_CLIENT"], nil, "environnement enfant : OPENCODE_CLIENT retiré")
         c.equal(childEnv["OPENCODE_SESSION_ID"], nil, "environnement enfant : OPENCODE_SESSION_ID retiré")
@@ -707,7 +714,7 @@ enum SelfTest {
         c.equal(commandEnv["PASSWORD_STORE_DIR"], "/Users/test/.password-store", "environnement commande : dossier pass conservé")
         c.equal(commandEnv["OPENCODE_CLIENT"], nil, "environnement commande : OPENCODE toujours retiré")
 
-        // MARK: Barre à points
+        // MARK: Dotted bar
         c.equal(DottedBarMetrics.dotCount(width: 300, dotSize: 4, spacing: 2), 50, "barre à points : nombre de points")
         c.equal(DottedBarMetrics.dotCount(width: 76, dotSize: 2, spacing: 1.5), 22, "barre à points fine : nombre de points")
         c.equal(DottedBarMetrics.dotCount(width: 0, dotSize: 4, spacing: 2), 0, "barre à points : largeur nulle")
@@ -722,7 +729,7 @@ enum SelfTest {
         c.equal(DottedBarMetrics.height(rows: 3, dotSize: 2, spacing: 1.5), 9, "barre à points fine : trois étages de 2 px")
         c.equal(DottedBarMetrics.height(rows: 0, dotSize: 3, spacing: 2), 3, "barre à points : au moins un étage")
 
-        // MARK: Sécurité des clés et des commandes
+        // MARK: Key and command security
         c.equal(SecretRedactor.redact("clé sk-or-v1-abcdef1234567890 refusée"), "clé [redacted] refusée", "assainissement : clé OpenRouter")
         c.equal(SecretRedactor.redact("tm_vk_abcdef123456 et tm_mk_xyz987654321"), "[redacted] et [redacted]", "assainissement : clés RouterPlus")
         c.equal(SecretRedactor.redact("Authorization: Bearer abc.def-123"), "Authorization: [redacted]", "assainissement : jeton Bearer")
@@ -785,7 +792,7 @@ enum SelfTest {
         credStore.clearAllSecrets()
         c.equal(credStore.commands.isEmpty, true, "credentials : commandes effacées")
 
-        // Migration d'un ancien credentials.json en clair vers le Trousseau.
+        // Migrates a legacy plaintext credentials.json to the Keychain.
         let legacyURL = tempDir.appendingPathComponent("credentials.json")
         let legacyCredentialsData = try! JSONEncoder().encode(Credentials(routerPlusInferenceKey: "", routerPlusManagementKey: "", openRouterKey: "sk-or-v1-legacy"))
         try? legacyCredentialsData.write(to: legacyURL)
@@ -795,7 +802,7 @@ enum SelfTest {
         c.equal(FileManager.default.fileExists(atPath: legacyURL.path), false, "migration : fichier en clair supprimé")
         c.equal(migratedStore.credentials.openRouterKey, "sk-or-v1-legacy", "migration : clé chargée en mémoire")
 
-        // Mode variables d'environnement : lecture par nom, sans écriture sur disque.
+        // Environment mode: read by name, no disk writes.
         let envURL = tempDir.appendingPathComponent("secret-settings-env.json")
         let fakeEnv = ["OPENROUTER_API_KEY": "sk-or-v1-env", "ROUTERPLUS_INFERENCE_KEY": "tm_vk_env"]
         let envStore = CredentialsStore(
@@ -827,14 +834,14 @@ enum SelfTest {
         c.equal(missingEnvStore.isConfigured, false, "environnement : non configuré si variables absentes")
         c.equal(missingEnvStore.resolveEnvironment().isEmpty, true, "environnement : aucune clé si variables absentes")
 
-        // Ancien secret-settings.json sans champ environment : décodage compatible.
+        // Legacy secret-settings.json without environment field: compatible decoding.
         let oldSettingsData = "{\"storageMode\":\"command\",\"commands\":{\"openRouter\":\"echo test\",\"routerPlusInference\":\"\",\"routerPlusManagement\":\"\"}}".data(using: .utf8)!
         let oldSettings = try! JSONDecoder().decode(SecretSettings.self, from: oldSettingsData)
         c.equal(oldSettings.storageMode, .command, "réglages secrets : ancien format conservé")
         c.equal(oldSettings.environment.openRouter, "OPENROUTER_API_KEY", "réglages secrets : environnement par défaut ajouté")
 
-        // Migration non destructive : une clé déjà présente dans le Trousseau n'est pas effacée
-        // par un champ vide du fichier ancien.
+        // Non-destructive migration: an existing Keychain key is not erased
+        // by an empty field in the legacy file.
         let partialURL = tempDir.appendingPathComponent("credentials-partial.json")
         let partialData = try! JSONEncoder().encode(Credentials(routerPlusInferenceKey: "", routerPlusManagementKey: "", openRouterKey: "sk-or-v1-partial"))
         try? partialData.write(to: partialURL)
@@ -850,7 +857,7 @@ enum SelfTest {
         c.equal(partialStore.storageMode, .keychain, "migration : mode Trousseau forcé")
         c.equal(AppPaths.loadSecretSettings(from: partialSettingsURL).storageMode, .keychain, "migration : mode Trousseau persisté")
 
-        // isConfigured selon le mode.
+        // isConfigured per mode.
         let configuredStore = CredentialsStore(store: InMemorySecretStore(), settingsURL: tempDir.appendingPathComponent("secret-settings-configured.json"), plaintextURL: tempDir.appendingPathComponent("absent3.json"), migratePlaintext: false)
         c.equal(configuredStore.isConfigured, false, "configuration : vide au départ")
         configuredStore.credentials.openRouterKey = "sk-or-v1-x"
@@ -859,15 +866,15 @@ enum SelfTest {
         configuredStore.commands.openRouter = "printf x"
         c.equal(configuredStore.isConfigured, true, "configuration : commande détectée")
 
-        // Effacement d'un fichier sensible.
+        // Sensitive file removal.
         let sensitiveURL = tempDir.appendingPathComponent("sensitive.txt")
         try? Data("contenu-sensible".utf8).write(to: sensitiveURL)
         AppPaths.secureRemove(at: sensitiveURL)
         c.equal(FileManager.default.fileExists(atPath: sensitiveURL.path), false, "effacement : fichier sensible supprimé")
         try? FileManager.default.removeItem(at: tempDir)
 
-        // Test réel du Trousseau macOS, désactivé par défaut pour ne jamais ouvrir de demande
-        // d'autorisation dans un environnement inattendu. Activer avec GUEZ_TEST_KEYCHAIN=1.
+        // Real macOS Keychain test, disabled by default to avoid an authorization prompt
+        // in an unexpected environment. Enable with GUEZ_TEST_KEYCHAIN=1.
         if ProcessInfo.processInfo.environment["GUEZ_TEST_KEYCHAIN"] == "1" {
             let service = "dev.guez.selftest.\(UUID().uuidString)"
             let keychain = KeychainSecretStore(service: service)
@@ -879,8 +886,8 @@ enum SelfTest {
                 try keychain.delete(.openRouter)
                 c.equal(try keychain.read(.openRouter) ?? nil, nil, "trousseau macOS : suppression")
 
-                // Intégration complète : CredentialsStore écrit dans le vrai Trousseau,
-                // puis supprime les éléments en quittant le mode Trousseau.
+                // Full integration: CredentialsStore writes to the real Keychain,
+                // then removes items when leaving Keychain mode.
                 let realDir = FileManager.default.temporaryDirectory.appendingPathComponent("guez-keychain-\(UUID().uuidString)")
                 try? FileManager.default.createDirectory(at: realDir, withIntermediateDirectories: true)
                 let realStore = CredentialsStore(

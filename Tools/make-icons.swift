@@ -4,9 +4,9 @@ import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 
-// Convertit des logos sources en icônes monochromes (noir + alpha) pour la barre des menus.
-// Usage : make-icons <dossier_sortie> <nom>=<chemin> [...]
-// Fond transparent majoritaire : le glyphe est l'alpha. Fond opaque : le glyphe est l'encre sombre.
+// Converts source logos to monochrome (black + alpha) menu bar icons.
+// Usage: make-icons <output_dir> <name>=<path> [...]
+// Mostly transparent background: glyph is alpha. Opaque background: glyph is dark ink.
 
 struct RGBAImage {
     var width: Int
@@ -67,10 +67,10 @@ func makeIcon(source: String, output: String, mode: String, size: Int = 64) -> B
         case "alpha":
             value = a
         case "light":
-            // Glyphe clair sur fond sombre : on garde la luminance haute.
+            // Light glyph on dark background: keep high luminance.
             value = a * max(0, min(1, (lum - 0.30) / 0.45))
         default:
-            // Glyphe sombre sur fond clair : on garde la luminance basse.
+            // Dark glyph on light background: keep low luminance.
             value = a * max(0, min(1, (0.72 - lum) / 0.45))
         }
         alpha[i] = value
