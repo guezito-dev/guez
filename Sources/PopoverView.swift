@@ -108,19 +108,18 @@ struct PopoverView: View {
         .padding(.vertical, 22)
     }
 
-    private var detectedCLIs: [String] {
-        var names: [String] = []
-        if store.openCodeCLIPath != nil { names.append("opencode-cli") }
-        if store.grokCLIPath != nil { names.append("grok") }
-        return names
-    }
-
-    private var onboardingStatus: String {
-        let clis = detectedCLIs
-        if !clis.isEmpty {
-            return T("Détecté : \(clis.joined(separator: ", "))", "Detected: \(clis.joined(separator: ", "))")
+    private var onboardingRows: [(provider: ProviderID, status: String, ready: Bool)] {
+        ProviderID.allCases.map { id in
+            let ready = store.isProviderReady(id)
+            let status: String
+            switch id {
+            case .openCodeGo, .grokUltra:
+                status = ready ? T("Prêt", "Ready") : T("Non installé", "Not installed")
+            case .routerPlus, .openRouter:
+                status = ready ? T("Clé enregistrée", "Key saved") : T("Clé à ajouter", "Key needed")
+            }
+            return (id, status, ready)
         }
-        return T("Aucune clé ni CLI détecté pour l'instant.", "No key or CLI detected yet.")
     }
 
     private var onboarding: some View {
@@ -128,34 +127,32 @@ struct PopoverView: View {
             Text(T("Bienvenue dans guez", "Welcome to guez"))
                 .font(.unbounded(14))
                 .foregroundStyle(GuezPalette.cream)
-            Text(T("Ajoutez vos clés API ou connectez vos CLI pour suivre vos forfaits.",
-                   "Add your API keys or connect your CLIs to track your plans."))
+            Text(T("Ajoutez seulement ce qui manque. Le reste est détecté automatiquement.",
+                   "Add only what is missing. Everything else is detected automatically."))
                 .font(.rubik(11.5, .regular))
                 .foregroundStyle(GuezPalette.muted)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: 7) {
-                onboardingStep("1", T("Choisissez le stockage : Trousseau macOS, variables d'environnement ou commande externe.",
-                                      "Choose storage: macOS Keychain, environment variables or an external command."))
-                onboardingStep("2", T("Renseignez vos clés ou les chemins des CLI dans Comptes.",
-                                      "Enter your keys or CLI paths in Accounts."))
-                onboardingStep("3", T("Testez la connexion, puis fermez les réglages.",
-                                      "Test the connection, then close Settings."))
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: detectedCLIs.isEmpty ? "circle.dashed" : "checkmark.circle.fill")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(detectedCLIs.isEmpty ? GuezPalette.faint : GuezPalette.ok)
-                        .frame(width: 16, height: 16)
-                    Text(onboardingStatus)
-                        .font(.rubik(11, .regular))
-                        .foregroundStyle(GuezPalette.muted)
-                        .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 0) {
+                ForEach(Array(onboardingRows.enumerated()), id: \.element.provider) { index, row in
+                    if index > 0 {
+                        GuezHairline().padding(.horizontal, 12)
+                    }
+                    HStack(spacing: 8) {
+                        ProviderIcon(provider: row.provider, size: 14,
+                                     color: row.ready ? GuezPalette.ok : GuezPalette.faint)
+                        Text(row.provider.displayName)
+                            .font(.rubik(11.5, .medium))
+                            .foregroundStyle(GuezPalette.cream)
+                        Spacer(minLength: 8)
+                        Text(row.status)
+                            .font(.rubik(10.5, .regular))
+                            .foregroundStyle(row.ready ? GuezPalette.ok : GuezPalette.muted)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
                 }
-                .padding(.top, 2)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .background(GuezPalette.surface)
             .overlay(Rectangle().strokeBorder(GuezPalette.border, lineWidth: 1))
             PopoverActionButton(title: T("Configurer", "Set up"), systemImage: "key.fill", action: actions.openAccounts)
@@ -164,20 +161,6 @@ struct PopoverView: View {
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 12)
-    }
-
-    private func onboardingStep(_ number: String, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Text(number)
-                .font(.rubik(10, .bold))
-                .foregroundStyle(GuezPalette.background)
-                .frame(width: 16, height: 16)
-                .background(GuezPalette.coral)
-            Text(text)
-                .font(.rubik(11, .regular))
-                .foregroundStyle(GuezPalette.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
     }
 
     private var footer: some View {

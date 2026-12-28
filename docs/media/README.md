@@ -11,7 +11,7 @@ Visual direction: flat ink `#0B0B0B`, panels `#141414`, 1 px borders `#262626`, 
 
 ## How it was generated
 
-1. Render the real UI from deterministic demo data:
+1. Render the real UI from deterministic demo data (3x snapshots):
 
 ```sh
 BIN=./dist-lab/guez-lab.app/Contents/MacOS/guez-lab

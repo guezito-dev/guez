@@ -866,6 +866,28 @@ enum SelfTest {
         configuredStore.commands.openRouter = "printf x"
         c.equal(configuredStore.isConfigured, true, "configuration : commande détectée")
 
+        // Per-key availability and provider readiness.
+        let keyStore = CredentialsStore(store: InMemorySecretStore(), settingsURL: tempDir.appendingPathComponent("secret-settings-keys.json"), plaintextURL: tempDir.appendingPathComponent("absent4.json"), migratePlaintext: false)
+        c.equal(keyStore.isAvailable(.openRouter), false, "disponibilité : clé OpenRouter absente")
+        c.equal(keyStore.isAvailable(.routerPlusManagement), false, "disponibilité : clé de gestion absente")
+        keyStore.credentials.openRouterKey = "sk-or-v1-x"
+        keyStore.credentials.routerPlusManagementKey = "tm_mk_x"
+        c.equal(keyStore.isAvailable(.openRouter), true, "disponibilité : clé OpenRouter présente")
+        c.equal(keyStore.isAvailable(.routerPlusManagement), true, "disponibilité : clé de gestion présente")
+        c.equal(keyStore.isAvailable(.routerPlusInference), false, "disponibilité : clé d'inférence absente")
+        let demoReady = UsageStore(demo: true)
+        c.equal(demoReady.isProviderReady(.openCodeGo), true, "prêt : CLI OpenCode détecté en démo")
+        c.equal(demoReady.isProviderReady(.grokUltra), true, "prêt : CLI Grok détecté en démo")
+        c.equal(demoReady.isProviderReady(.routerPlus), false, "prêt : RouterPlus sans clé")
+        c.equal(demoReady.needsSetup, false, "prêt : pas de configuration requise avec CLI")
+        let demoEmpty = UsageStore(demo: true, emptyDemo: true)
+        c.equal(demoEmpty.isProviderReady(.openCodeGo), false, "prêt : CLI OpenCode absent en démo vide")
+        c.equal(demoEmpty.needsSetup, true, "prêt : configuration requise en démo vide")
+        L10n.shared.set(.fr)
+        c.equal(ProviderFailure.http(401).message, "Clé refusée. Vérifiez-la dans Comptes.", "erreur 401 : message clair")
+        c.equal(ProviderFailure.http(429).message, "Trop de requêtes. Nouvel essai automatique.", "erreur 429 : message clair")
+        c.equal(ProviderFailure.url(URLError(.notConnectedToInternet)).message, "Pas de connexion Internet.", "erreur réseau : message clair")
+
         // Sensitive file removal.
         let sensitiveURL = tempDir.appendingPathComponent("sensitive.txt")
         try? Data("contenu-sensible".utf8).write(to: sensitiveURL)

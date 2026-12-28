@@ -544,7 +544,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.openSettings(tab: tab)
             })
             store.start()
-            if isFirstLaunch {
+            if isFirstLaunch && store.needsSetup {
                 openSettings(tab: .accounts)
             }
         case .diagnose, .snapshot:
@@ -681,19 +681,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             print("Bouton de barre non dimensionné (\(size.width) x \(size.height)).")
             return false
         }
-        let rep = button.bitmapImageRepForCachingDisplay(in: button.bounds)
-        guard let rep else {
-            print("Impossible de créer la bitmap de la barre.")
-            return false
-        }
-        button.cacheDisplay(in: button.bounds, to: rep)
-        let raw = NSImage(size: size)
-        raw.addRepresentation(rep)
-
-        // Composite on a dark menu bar background so text is readable in PNG.
-        let scale: CGFloat = 2
-        let pixelWidth = Int(size.width * scale)
-        let pixelHeight = Int(size.height * scale)
+        // Draw the attributed title directly at 3x so text and icons stay sharp.
+        let scale: CGFloat = 3
+        let pixelWidth = Int(ceil(size.width * scale))
+        let pixelHeight = Int(ceil(size.height * scale))
         guard let composed = NSBitmapImageRep(
             bitmapDataPlanes: nil,
             pixelsWide: pixelWidth,
@@ -710,11 +701,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSGraphicsContext.saveGraphicsState()
         if let context = NSGraphicsContext(bitmapImageRep: composed) {
             NSGraphicsContext.current = context
-            // Dark macOS menu bar background.
             GuezPalette.nsBackground.setFill()
             NSRect(origin: .zero, size: size).fill()
-            raw.draw(in: NSRect(origin: .zero, size: size),
-                     from: .zero, operation: .sourceOver, fraction: 1.0)
+            let title = button.attributedTitle
+            let titleSize = title.size()
+            let drawRect = NSRect(x: (size.width - titleSize.width) / 2,
+                                  y: (size.height - titleSize.height) / 2,
+                                  width: titleSize.width,
+                                  height: titleSize.height)
+            title.draw(in: drawRect)
             context.flushGraphics()
         }
         NSGraphicsContext.restoreGraphicsState()
@@ -770,8 +765,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hosting.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.45))
 
-        // 2x render for sharp snapshots even off-screen (where scale is 1).
-        let scale: CGFloat = 2
+        // 3x render for sharp snapshots even off-screen (where scale is 1).
+        let scale: CGFloat = 3
         let pixelWidth = Int(width * scale)
         let pixelHeight = Int(height * scale)
         guard let rep = NSBitmapImageRep(

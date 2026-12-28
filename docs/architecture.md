@@ -22,7 +22,7 @@ guez is a single-process macOS menu bar app written in Swift with AppKit, SwiftU
 | `Sources/Formatting.swift` | Percent, currency, token, date and cycle formatting. |
 | `Sources/Localization.swift` | French and English strings, system language resolution. |
 | `Sources/DemoData.swift` | Deterministic demo readings and config for snapshots and media. |
-| `Sources/SelfTest.swift` | Built-in test suite (332 checks). |
+| `Sources/SelfTest.swift` | Built-in test suite (347 checks). |
 
 ## Data flow
 
@@ -52,7 +52,7 @@ guez is a single-process macOS menu bar app written in Swift with AppKit, SwiftU
 
 ## Snapshots and demo mode
 
-`--snapshot <dir> --target <bar|compact|hover|popover|settings> --demo` builds a `UsageStore` with `DemoData` and renders SwiftUI views into a 2x bitmap offscreen. Demo mode never reads real keys, never writes user files and never makes network requests. `--empty` renders the onboarding state. `--secret-mode keychain|environment|command` selects the Accounts storage mode for screenshots.
+`--snapshot <dir> --target <bar|compact|hover|popover|settings> --demo` builds a `UsageStore` with `DemoData` and renders SwiftUI views into a 3x bitmap offscreen. Demo mode never reads real keys, never writes user files and never makes network requests. `--empty` renders the onboarding state. `--secret-mode keychain|environment|command` selects the Accounts storage mode for screenshots.
 
 ## Testing
 

@@ -297,6 +297,30 @@ final class UsageStore: ObservableObject {
         }
     }
 
+    func testAllProviders() async {
+        let ids = ProviderID.allCases
+        await withTaskGroup(of: Void.self) { group in
+            for id in ids {
+                group.addTask { await self.testProvider(id) }
+            }
+        }
+    }
+
+    func redetectCLIs() {
+        openCodeCLIPath = ExecutableLocator.findOpenCodeCLI(override: config.openCodeCLIPath)
+        grokCLIPath = ExecutableLocator.findGrokCLI(override: config.grokCLIPath)
+        refreshAll()
+    }
+
+    func isProviderReady(_ id: ProviderID) -> Bool {
+        switch id {
+        case .openCodeGo: return openCodeCLIPath != nil
+        case .grokUltra: return grokCLIPath != nil
+        case .routerPlus: return credentials.isAvailable(.routerPlusManagement)
+        case .openRouter: return credentials.isAvailable(.openRouter)
+        }
+    }
+
     private func rebuildSnapshot() {
         let segments = BarBuilder.segments(config: config, readings: readings)
         let accessibility = BarBuilder.accessibilityLabel(config: config, readings: readings, segments: segments)

@@ -54,16 +54,12 @@ The build is ad hoc signed and not notarized. macOS may ask for confirmation the
 
 ## Quick start
 
-1. Launch guez. On first launch, Settings opens on the Accounts tab.
-2. Choose how keys are stored:
-   - **macOS Keychain** (recommended): enter keys in Settings > Accounts. They are stored as generic passwords in your login Keychain, non-synchronizable, and only guez is trusted by default.
-   - **Environment variables**: set variable names in Settings > Accounts and export them before launching guez.
-   - **External command**: configure a command per key. guez runs it with `/bin/sh -c` and reads the first non-empty line of standard output. The key is kept in memory only.
-3. OpenCode Go and Grok Ultra use local CLIs, not API keys. guez auto-detects `opencode-cli` and `grok`; choose a path in Settings > Accounts if needed.
-4. Click **Test connection** for each provider.
-5. Click the menu bar item for the popover. Hover it for the compact panel.
+1. Launch guez. It detects `opencode-cli` and `grok` automatically and starts working right away when they are installed. Settings only opens on first launch when nothing is detected.
+2. If a provider needs a key, open Settings > Accounts. The status card shows what is ready and what is missing. Paste the key in the macOS Keychain field; keys stay on this Mac and are never written in plaintext.
+3. Click **Test all** or **Test connection** to check the setup. Errors are written in plain language.
+4. Click the menu bar item for the popover. Hover it for the compact panel.
 
-If no key and no CLI is found on first launch, the popover shows a short setup guide.
+Environment variables and external commands remain available under **Advanced options** in Settings > Accounts for technical users. When nothing is configured, the popover shows a simple checklist of what is ready and what is missing.
 
 ## Providers
 
@@ -110,7 +106,7 @@ Settings are also editable from the app. The default palette is "Néon rétro": 
 ## Command line
 
 ```sh
-# Run the built-in test suite (332 checks)
+# Run the built-in test suite (347 checks)
 ./dist/guez.app/Contents/MacOS/guez --self-test
 
 # Also exercise the real macOS Keychain with a temporary service

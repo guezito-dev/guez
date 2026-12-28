@@ -15,23 +15,23 @@ enum ProviderFailure: Error, LocalizedError {
 
     static func http(_ status: Int) -> ProviderFailure {
         switch status {
-        case 400: return .message(T("Requête refusée (400).", "Request refused (400)."))
-        case 401: return .message(T("Clé refusée (401).", "Key refused (401)."))
-        case 403: return .message(T("Accès refusé (403).", "Access denied (403)."))
-        case 404: return .message(T("Endpoint introuvable (404).", "Endpoint not found (404)."))
-        case 429: return .message(T("Trop de requêtes (429).", "Too many requests (429)."))
-        case 500...599: return .message(T("Erreur serveur (\(status)).", "Server error (\(status))."))
-        default: return .message(T("Erreur HTTP \(status).", "HTTP error \(status)."))
+        case 400: return .message(T("Requête refusée. Réessayez plus tard.", "Request refused. Try again later."))
+        case 401: return .message(T("Clé refusée. Vérifiez-la dans Comptes.", "Key rejected. Check it in Accounts."))
+        case 403: return .message(T("Accès refusé. Vérifiez les droits de la clé dans Comptes.", "Access denied. Check the key permissions in Accounts."))
+        case 404: return .message(T("Service introuvable. Réessayez plus tard.", "Service not found. Try again later."))
+        case 429: return .message(T("Trop de requêtes. Nouvel essai automatique.", "Too many requests. Retrying automatically."))
+        case 500...599: return .message(T("Service temporairement indisponible.", "Service temporarily unavailable."))
+        default: return .message(T("Erreur du service (\(status)).", "Service error (\(status))."))
         }
     }
 
     static func url(_ error: URLError) -> ProviderFailure {
         switch error.code {
-        case .timedOut: return .message(T("Délai dépassé.", "Request timed out."))
+        case .timedOut: return .message(T("Le service met trop de temps à répondre.", "The service is taking too long to respond."))
         case .notConnectedToInternet: return .message(T("Pas de connexion Internet.", "No internet connection."))
-        case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return .message(T("Serveur injoignable.", "Server unreachable."))
-        case .networkConnectionLost: return .message(T("Connexion interrompue.", "Connection interrupted."))
-        default: return .message(T("Erreur réseau (\(error.errorCode)).", "Network error (\(error.errorCode))."))
+        case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return .message(T("Service injoignable. Vérifiez votre connexion.", "Service unreachable. Check your connection."))
+        case .networkConnectionLost: return .message(T("Connexion interrompue. Nouvel essai automatique.", "Connection interrupted. Retrying automatically."))
+        default: return .message(T("Erreur réseau. Vérifiez votre connexion.", "Network error. Check your connection."))
         }
     }
 }
@@ -61,7 +61,7 @@ enum HTTPClient {
         do {
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else {
-                throw ProviderFailure.message(T("Réponse réseau invalide.", "Invalid network response."))
+                throw ProviderFailure.message(T("Réponse du service invalide. Réessayez plus tard.", "Invalid service response. Try again later."))
             }
             guard (200..<300).contains(http.statusCode) else {
                 throw ProviderFailure.http(http.statusCode)
@@ -72,7 +72,7 @@ enum HTTPClient {
         } catch let urlError as URLError {
             throw ProviderFailure.url(urlError)
         } catch {
-            throw ProviderFailure.message(T("Erreur réseau.", "Network error."))
+            throw ProviderFailure.message(T("Erreur réseau. Vérifiez votre connexion.", "Network error. Check your connection."))
         }
     }
 }
@@ -105,10 +105,10 @@ enum OpenCodeGoProvider {
         do {
             root = try JSONDecoder().decode(OpenCodeGoResponse.self, from: data)
         } catch {
-            throw ProviderFailure.message(T("Réponse OpenCode illisible.", "Unreadable OpenCode response."))
+            throw ProviderFailure.message(T("Réponse OpenCode Go illisible. Réessayez plus tard.", "Unreadable OpenCode Go response. Try again later."))
         }
         guard let go = root.data?.go ?? root.go else {
-            throw ProviderFailure.message(T("Aucun forfait OpenCode Go détecté sur ce compte.", "No OpenCode Go plan found on this account."))
+            throw ProviderFailure.message(T("Aucun forfait OpenCode Go trouvé sur ce Mac.", "No OpenCode Go plan found on this Mac."))
         }
 
         func makeMeter(_ dto: OpenCodeGoResponse.MeterDTO?, id: String, label: String) -> Meter? {
@@ -129,7 +129,7 @@ enum OpenCodeGoProvider {
         ].compactMap { $0 }
 
         guard !meters.isEmpty else {
-            throw ProviderFailure.message(T("Réponse OpenCode sans fenêtre d'usage.", "OpenCode response has no usage window."))
+            throw ProviderFailure.message(T("Aucune donnée d'usage OpenCode Go disponible.", "No OpenCode Go usage data available."))
         }
 
         let limitedMeters = meters.filter { $0.limited }
@@ -177,23 +177,23 @@ enum OpenCodeGoProvider {
 
     static func fetch(config: AppConfig) async throws -> ProviderReading {
         guard let cli = ExecutableLocator.findOpenCodeCLI(override: config.openCodeCLIPath) else {
-            throw ProviderFailure.message(T("CLI OpenCode introuvable.", "OpenCode CLI not found."))
+            throw ProviderFailure.message(T("OpenCode Go n'est pas installé sur ce Mac.", "OpenCode Go is not installed on this Mac."))
         }
         let result = await Task.detached(priority: .utility) {
             ProcessRunner.run(executable: cli, arguments: cliArguments, timeout: 25,
                               allowedEnvPrefixes: ["OPENROUTER_", "ROUTERPLUS_"])
         }.value
         if result.timedOut {
-            throw ProviderFailure.message(T("Le CLI OpenCode n'a pas répondu à temps.", "OpenCode CLI did not respond in time."))
+            throw ProviderFailure.message(T("OpenCode Go met trop de temps à répondre.", "OpenCode Go is taking too long to respond."))
         }
-        if let launchError = result.launchError {
-            throw ProviderFailure.message(T("Impossible de lancer le CLI OpenCode : \(launchError).", "Could not launch OpenCode CLI: \(launchError)."))
+        if result.launchError != nil {
+            throw ProviderFailure.message(T("Impossible de lancer OpenCode Go.", "Could not launch OpenCode Go."))
         }
         guard result.exitCode == 0 else {
-            throw ProviderFailure.message("CLI OpenCode : \(String(result.firstErrorLine.prefix(140)))")
+            throw ProviderFailure.message("OpenCode Go : \(String(result.firstErrorLine.prefix(140)))")
         }
         guard let data = result.stdout.data(using: .utf8), !result.stdout.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw ProviderFailure.message(T("Le CLI OpenCode n'a rien renvoyé.", "OpenCode CLI returned nothing."))
+            throw ProviderFailure.message(T("OpenCode Go n'a rien renvoyé. Réessayez plus tard.", "OpenCode Go returned nothing. Try again later."))
         }
         return try parse(data, config: config, now: Date())
     }
@@ -225,13 +225,13 @@ enum GrokProvider {
         do {
             dto = try JSONDecoder().decode(GrokUsageDTO.self, from: data)
         } catch {
-            throw ProviderFailure.message(T("Réponse Grok illisible.", "Unreadable Grok response."))
+            throw ProviderFailure.message(T("Réponse Grok Ultra illisible. Réessayez plus tard.", "Unreadable Grok Ultra response. Try again later."))
         }
         guard dto.status == "ok" else {
-            throw ProviderFailure.message(T("Grok n'a pas renvoyé d'usage (statut \(dto.status ?? "inconnu")).", "Grok returned no usage (status \(dto.status ?? "unknown"))."))
+            throw ProviderFailure.message(T("Grok Ultra n'a pas renvoyé d'usage. Réessayez plus tard.", "Grok Ultra returned no usage. Try again later."))
         }
         guard let usedRaw = dto.usedPercent else {
-            throw ProviderFailure.message(T("Usage Grok indisponible.", "Grok usage unavailable."))
+            throw ProviderFailure.message(T("Usage Grok Ultra indisponible. Réessayez plus tard.", "Grok Ultra usage unavailable. Try again later."))
         }
 
         let used = Formatting.clampPercent(usedRaw)
@@ -268,28 +268,28 @@ enum GrokProvider {
 
     static func fetch(config: AppConfig) async throws -> ProviderReading {
         guard let cli = ExecutableLocator.findGrokCLI(override: config.grokCLIPath) else {
-            throw ProviderFailure.message(T("CLI Grok introuvable. Installez-le puis lancez grok login.", "Grok CLI not found. Install it, then run grok login."))
+            throw ProviderFailure.message(T("Grok Ultra n'est pas installé sur ce Mac.", "Grok Ultra is not installed on this Mac."))
         }
         let result = await Task.detached(priority: .utility) {
             ProcessRunner.run(executable: cli, arguments: ["usage", "--json"], timeout: 35,
                               allowedEnvPrefixes: ["GROK_", "XAI_"])
         }.value
         if result.timedOut {
-            throw ProviderFailure.message(T("Le CLI Grok n'a pas répondu à temps.", "Grok CLI did not respond in time."))
+            throw ProviderFailure.message(T("Grok Ultra met trop de temps à répondre.", "Grok Ultra is taking too long to respond."))
         }
-        if let launchError = result.launchError {
-            throw ProviderFailure.message(T("Impossible de lancer le CLI Grok : \(launchError).", "Could not launch Grok CLI: \(launchError)."))
+        if result.launchError != nil {
+            throw ProviderFailure.message(T("Impossible de lancer Grok Ultra.", "Could not launch Grok Ultra."))
         }
         guard result.exitCode == 0 else {
             let line = result.firstErrorLine
             if line.lowercased().contains("signed in") {
-                throw ProviderFailure.message(T("CLI Grok non connecté. Lancez grok login dans le Terminal.", "Grok CLI not signed in. Run grok login in Terminal."))
+                throw ProviderFailure.message(T("Grok n'est pas connecté. Ouvrez l'app Grok pour vous connecter.", "Grok is not signed in. Open the Grok app to sign in."))
             }
-            throw ProviderFailure.message("CLI Grok : \(String(line.prefix(140)))")
+            throw ProviderFailure.message("Grok Ultra : \(String(line.prefix(140)))")
         }
         guard let object = ProcessRunner.decodeJSONObject(result.stdout),
               let data = try? JSONSerialization.data(withJSONObject: object) else {
-            throw ProviderFailure.message(T("Réponse Grok illisible.", "Unreadable Grok response."))
+            throw ProviderFailure.message(T("Réponse Grok Ultra illisible. Réessayez plus tard.", "Unreadable Grok Ultra response. Try again later."))
         }
         return try parse(data, now: Date())
     }
@@ -377,7 +377,7 @@ enum OpenRouterProvider {
         do {
             root = try JSONDecoder().decode(OpenRouterResponse.self, from: data)
         } catch {
-            throw ProviderFailure.message(T("Réponse OpenRouter illisible.", "Unreadable OpenRouter response."))
+            throw ProviderFailure.message(T("Réponse OpenRouter illisible. Réessayez plus tard.", "Unreadable OpenRouter response. Try again later."))
         }
         let key = root.data
 
@@ -488,10 +488,10 @@ enum OpenRouterProvider {
     static func fetch(credentials: Credentials) async throws -> ProviderReading {
         let key = credentials.openRouterKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else {
-            throw ProviderFailure.message(T("Clé OpenRouter manquante (Réglages > Comptes).", "OpenRouter key missing (Settings > Accounts)."))
+            throw ProviderFailure.message(T("Ajoutez votre clé OpenRouter dans Comptes.", "Add your OpenRouter key in Accounts."))
         }
         guard let url = URL(string: "https://openrouter.ai/api/v1/key") else {
-            throw ProviderFailure.message(T("URL OpenRouter invalide.", "Invalid OpenRouter URL."))
+            throw ProviderFailure.message(T("Adresse du service OpenRouter invalide.", "Invalid OpenRouter service address."))
         }
         let data = try await HTTPClient.getJSON(url: url, headers: ["Authorization": "Bearer \(key)"])
         return try parse(data, now: Date())
@@ -522,7 +522,7 @@ enum RouterPlusProvider {
         do {
             response = try JSONDecoder().decode(RouterPlusActivityResponse.self, from: data)
         } catch {
-            throw ProviderFailure.message(T("Réponse RouterPlus illisible.", "Unreadable RouterPlus response."))
+            throw ProviderFailure.message(T("Réponse RouterPlus illisible. Réessayez plus tard.", "Unreadable RouterPlus response. Try again later."))
         }
 
         let rows = response.data ?? []
@@ -580,7 +580,7 @@ enum RouterPlusProvider {
     static func fetch(credentials: Credentials, config: AppConfig) async throws -> ProviderReading {
         let managementKey = credentials.routerPlusManagementKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !managementKey.isEmpty else {
-            throw ProviderFailure.message(T("Clé management RouterPlus manquante (Réglages > Comptes).", "RouterPlus management key missing (Settings > Accounts)."))
+            throw ProviderFailure.message(T("Ajoutez votre clé de gestion RouterPlus dans Comptes.", "Add your RouterPlus management key in Accounts."))
         }
 
         let now = Date()
@@ -593,7 +593,7 @@ enum RouterPlusProvider {
             URLQueryItem(name: "to", value: Formatting.isoDateString(now))
         ]
         guard let url = components?.url else {
-            throw ProviderFailure.message(T("URL RouterPlus invalide.", "Invalid RouterPlus URL."))
+            throw ProviderFailure.message(T("Adresse du service RouterPlus invalide.", "Invalid RouterPlus service address."))
         }
 
         let data = try await HTTPClient.getJSON(url: url, headers: ["Authorization": "Bearer \(managementKey)"])

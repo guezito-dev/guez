@@ -95,7 +95,8 @@ struct SettingsView: View {
 
             VStack(spacing: 2) {
                 ForEach(SettingsTab.allCases) { tab in
-                    SidebarTabRow(tab: tab, selected: selection.tab == tab) {
+                    SidebarTabRow(tab: tab, selected: selection.tab == tab,
+                                  needsAttention: tab == .accounts && store.needsSetup) {
                         selection.tab = tab
                     }
                 }
@@ -120,6 +121,7 @@ struct SettingsView: View {
 private struct SidebarTabRow: View {
     let tab: SettingsTab
     let selected: Bool
+    var needsAttention: Bool = false
     let action: () -> Void
     @StateObject private var hover = HoverFlag()
 
@@ -132,6 +134,11 @@ private struct SidebarTabRow: View {
                 Text(tab.title)
                     .font(.rubik(12.5, selected ? .semibold : .medium))
                 Spacer(minLength: 0)
+                if needsAttention {
+                    Rectangle()
+                        .fill(GuezPalette.coral)
+                        .frame(width: 5, height: 5)
+                }
             }
             .foregroundStyle(selected ? GuezPalette.cream : GuezPalette.muted)
             .padding(.horizontal, 12)
@@ -212,6 +219,9 @@ private struct LabeledFieldRow: View {
     let label: String
     let placeholder: String
     @Binding var text: String
+    var hint: String? = nil
+    var linkTitle: String? = nil
+    var linkURL: URL? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -219,9 +229,46 @@ private struct LabeledFieldRow: View {
                 .font(.rubik(11, .regular))
                 .foregroundStyle(GuezPalette.muted)
             GuezField(placeholder: placeholder, text: $text, secure: secure)
+            if hint != nil || linkURL != nil {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if let hint {
+                        Text(hint)
+                            .font(.rubik(10.5, .regular))
+                            .foregroundStyle(GuezPalette.faint)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    if let linkTitle, let linkURL {
+                        InlineLinkButton(title: linkTitle) {
+                            NSWorkspace.shared.open(linkURL)
+                        }
+                    }
+                }
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
+    }
+}
+
+private struct InlineLinkButton: View {
+    let title: String
+    var color: Color = GuezPalette.coral
+    var disabled: Bool = false
+    let action: () -> Void
+    @StateObject private var hover = HoverFlag()
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.rubik(11.5, .medium))
+                .foregroundStyle(disabled ? GuezPalette.faint : (hover.isHovering ? GuezPalette.cream : color))
+                .underline(hover.isHovering && !disabled, color: GuezPalette.coral)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .onHover { hover.isHovering = $0 }
     }
 }
 
@@ -636,34 +683,90 @@ private struct ColorsSettingsView: View {
 
 // MARK: - Accounts
 
+private struct ProviderStatusRow: View {
+    let provider: ProviderID
+    let ready: Bool
+    @ObservedObject private var l10n = L10n.shared
+
+    private var statusText: String {
+        switch provider {
+        case .openCodeGo, .grokUltra:
+            return ready ? T("Prêt", "Ready") : T("Non installé", "Not installed")
+        case .routerPlus, .openRouter:
+            return ready ? T("Clé enregistrée", "Key saved") : T("Clé à ajouter", "Key needed")
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 9) {
+            ProviderIcon(provider: provider, size: 15, color: ready ? GuezPalette.ok : GuezPalette.faint)
+            Text(provider.displayName)
+                .font(.rubik(12, .medium))
+                .foregroundStyle(GuezPalette.cream)
+            Spacer(minLength: 8)
+            Text(statusText)
+                .font(.rubik(11, .regular))
+                .foregroundStyle(ready ? GuezPalette.ok : GuezPalette.muted)
+            Image(systemName: ready ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(ready ? GuezPalette.ok : GuezPalette.faint)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+    }
+}
+
 private struct CLIPathRow: View {
     let title: String
     let path: String?
     let hasOverride: Bool
     let onPick: () -> Void
     let onReset: () -> Void
+    let onRedetect: () -> Void
 
     var body: some View {
-        SettingsRow(title: title) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text(path.map { Formatting.shortPath($0) } ?? T("Introuvable", "Not found"))
+                Image(systemName: path == nil ? "exclamationmark.circle" : "checkmark.circle.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(path == nil ? GuezPalette.coral : GuezPalette.ok)
+                Text(title)
+                    .font(.rubik(12, .semibold))
+                    .foregroundStyle(GuezPalette.cream)
+                Spacer(minLength: 8)
+                Text(path == nil ? T("Non détecté", "Not detected") : T("Détecté automatiquement", "Detected automatically"))
                     .font(.rubik(11, .regular))
-                    .foregroundStyle(path == nil ? GuezPalette.critical : GuezPalette.muted)
+                    .foregroundStyle(path == nil ? GuezPalette.muted : GuezPalette.ok)
+            }
+            if let path {
+                Text(Formatting.shortPath(path))
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(GuezPalette.faint)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .help(path ?? T("CLI introuvable", "CLI not found"))
-                Button(T("Choisir…", "Choose…"), action: onPick)
-                    .buttonStyle(.plain)
-                    .font(.rubik(11, .medium))
-                    .foregroundStyle(GuezPalette.coral)
+                    .help(path)
+            } else {
+                Text(T("Installez \(title) sur ce Mac, puis cliquez sur Rechercher. Vous pouvez aussi choisir le fichier manuellement.",
+                       "Install \(title) on this Mac, then click Search. You can also choose the file manually."))
+                    .font(.rubik(11, .regular))
+                    .foregroundStyle(GuezPalette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 14) {
+                if path == nil {
+                    InlineLinkButton(title: T("Rechercher", "Search"), action: onRedetect)
+                }
+                InlineLinkButton(title: path == nil ? T("Choisir le fichier…", "Choose file…") : T("Modifier…", "Change…"),
+                                 color: path == nil ? GuezPalette.coral : GuezPalette.muted,
+                                 action: onPick)
                 if hasOverride {
-                    Button("Auto", action: onReset)
-                        .buttonStyle(.plain)
-                        .font(.rubik(11, .medium))
-                        .foregroundStyle(GuezPalette.muted)
+                    InlineLinkButton(title: T("Revenir à la détection automatique", "Use automatic detection"),
+                                     color: GuezPalette.muted, action: onReset)
                 }
             }
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 }
 
@@ -676,18 +779,15 @@ private struct TestRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button(isTesting ? T("Test en cours…", "Testing…") : T("Tester la connexion", "Test connection")) {
+            InlineLinkButton(title: isTesting ? T("Test en cours…", "Testing…") : T("Tester la connexion", "Test connection"),
+                             disabled: isTesting) {
                 Task { await store.testProvider(provider) }
             }
-            .buttonStyle(.plain)
-            .font(.rubik(11.5, .medium))
-            .foregroundStyle(isTesting ? GuezPalette.faint : GuezPalette.coral)
-            .disabled(isTesting)
             Spacer(minLength: 10)
             if let result = store.testResults[provider] {
                 Text(result)
                     .font(.rubik(11, .regular))
-                    .foregroundStyle((result == "Connexion OK" || result == "Connection OK") ? GuezPalette.ok : GuezPalette.critical)
+                    .foregroundStyle(result == T("Connexion OK", "Connection OK") ? GuezPalette.ok : GuezPalette.critical)
                     .lineLimit(2)
                     .multilineTextAlignment(.trailing)
             }
@@ -697,10 +797,16 @@ private struct TestRow: View {
     }
 }
 
+private final class AccountsUIState: ObservableObject {
+    @Published var showAdvanced = false
+    @Published var showClearConfirm = false
+}
+
 private struct AccountsSettingsView: View {
     @ObservedObject var store: UsageStore
     @ObservedObject var credentials: CredentialsStore
     @ObservedObject private var l10n = L10n.shared
+    @StateObject private var ui = AccountsUIState()
 
     private var storageModeBinding: Binding<SecretStorageMode> {
         Binding(
@@ -709,13 +815,29 @@ private struct AccountsSettingsView: View {
         )
     }
 
+    private var advancedExpanded: Bool {
+        ui.showAdvanced || credentials.storageMode != .keychain
+    }
+
+    private var readyCount: Int {
+        ProviderID.allCases.filter { store.isProviderReady($0) }.count
+    }
+
+    private var summaryTitle: String {
+        if readyCount == ProviderID.allCases.count { return T("Tout est prêt", "All set") }
+        if readyCount == 0 { return T("À configurer", "Set up needed") }
+        return T("\(readyCount) forfaits sur 4 prêts", "\(readyCount) of 4 plans ready")
+    }
+
+    private var isTestingAny: Bool { !store.testingProviders.isEmpty }
+
     private func pickExecutable(for provider: ProviderID) {
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.showsHiddenFiles = true
-        panel.title = T("Choisir le binaire", "Choose executable")
+        panel.title = T("Choisir le fichier", "Choose file")
         if panel.runModal() == .OK, let url = panel.url {
             switch provider {
             case .openCodeGo: store.config.openCodeCLIPath = url.path
@@ -749,94 +871,153 @@ private struct AccountsSettingsView: View {
 
     var body: some View {
         SettingsPage {
-            GuezSection(title: T("Stockage des clés", "Key storage")) {
-                SettingsRow(title: T("Mode de stockage", "Storage mode")) {
-                    TextChoicePicker(
-                        options: SecretStorageMode.allCases,
-                        label: { $0.label },
-                        selection: storageModeBinding
-                    )
-                }
-                RowDivider()
-                Text(storageDescription)
-                    .font(.rubik(11, .regular))
-                    .foregroundStyle(GuezPalette.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                if credentials.storageMode == .command {
-                    RowDivider()
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(T("Exemples de commandes", "Command examples"))
-                            .font(.rubik(10.5, .semibold))
-                            .foregroundStyle(GuezPalette.cream)
-                        Text(T("1Password : op read \"op://Private/OpenRouter/credential\"",
-                               "1Password: op read \"op://Private/OpenRouter/credential\""))
-                        Text(T("Bitwarden : bw get password \"OpenRouter\"",
-                               "Bitwarden: bw get password \"OpenRouter\""))
-                        Text(T("pass : pass show openrouter/api-key",
-                               "pass: pass show openrouter/api-key"))
-                        Text(T("Trousseau macOS : security find-generic-password -s openrouter -w",
-                               "macOS Keychain: security find-generic-password -s openrouter -w"))
-                        Text(T("Variable : printenv OPENROUTER_API_KEY",
-                               "Variable: printenv OPENROUTER_API_KEY"))
-                    }
-                    .font(.system(size: 10.5, design: .monospaced))
-                    .foregroundStyle(GuezPalette.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                }
-                if let warning = credentials.storageWarning {
-                    RowDivider()
-                    Text(warning)
-                        .font(.rubik(11, .regular))
-                        .foregroundStyle(GuezPalette.critical)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                }
-                if let status = credentials.status {
-                    RowDivider()
-                    Text(status)
-                        .font(.rubik(11, .regular))
-                        .foregroundStyle(GuezPalette.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                }
-                RowDivider()
-                HStack(spacing: 12) {
-                    Button(T("Effacer les clés et réglages", "Clear keys and settings")) {
-                        credentials.clearAllSecrets()
-                    }
-                    .buttonStyle(.plain)
-                    .font(.rubik(11.5, .medium))
-                    .foregroundStyle(GuezPalette.coral)
-                    Spacer(minLength: 10)
-                    if credentials.storageMode != .keychain {
-                        Button(T("Recharger les clés", "Reload keys")) {
-                            Task {
-                                await credentials.reloadKeys()
-                                store.refreshAll()
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .font(.rubik(11.5, .medium))
-                        .foregroundStyle(GuezPalette.muted)
+            GuezSection(title: T("État des connexions", "Connection status")) {
+                HStack(spacing: 10) {
+                    Text(summaryTitle)
+                        .font(.rubik(12.5, .semibold))
+                        .foregroundStyle(GuezPalette.cream)
+                    Spacer(minLength: 8)
+                    InlineLinkButton(title: isTestingAny ? T("Test en cours…", "Testing…") : T("Tout tester", "Test all"),
+                                     disabled: isTestingAny) {
+                        Task { await store.testAllProviders() }
                     }
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
+                ForEach(ProviderID.allCases) { id in
+                    RowDivider()
+                    ProviderStatusRow(provider: id, ready: store.isProviderReady(id))
+                }
+            }
+
+            GuezSection(title: T("Stockage sécurisé", "Secure storage")) {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(GuezPalette.ok)
+                        .padding(.top, 1)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(T("Vos clés restent sur ce Mac.", "Your keys stay on this Mac."))
+                            .font(.rubik(12, .semibold))
+                            .foregroundStyle(GuezPalette.cream)
+                        Text(T("Elles sont protégées par macOS et ne sont envoyées qu'aux services concernés.",
+                               "They are protected by macOS and only sent to the relevant services."))
+                            .font(.rubik(11, .regular))
+                            .foregroundStyle(GuezPalette.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                RowDivider()
+                Button {
+                    ui.showAdvanced.toggle()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: advancedExpanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(GuezPalette.muted)
+                        Text(T("Options avancées", "Advanced options"))
+                            .font(.rubik(11.5, .medium))
+                            .foregroundStyle(GuezPalette.muted)
+                        Spacer(minLength: 8)
+                        if credentials.storageMode != .keychain {
+                            Text(credentials.storageMode.label)
+                                .font(.rubik(11, .regular))
+                                .foregroundStyle(GuezPalette.coral)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if advancedExpanded {
+                    RowDivider()
+                    SettingsRow(title: T("Mode de stockage", "Storage mode")) {
+                        TextChoicePicker(
+                            options: SecretStorageMode.allCases,
+                            label: { $0.label },
+                            selection: storageModeBinding
+                        )
+                    }
+                    RowDivider()
+                    Text(storageDescription)
+                        .font(.rubik(11, .regular))
+                        .foregroundStyle(GuezPalette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                    if credentials.storageMode == .command {
+                        RowDivider()
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(T("Exemples de commandes", "Command examples"))
+                                .font(.rubik(10.5, .semibold))
+                                .foregroundStyle(GuezPalette.cream)
+                            Text(T("1Password : op read \"op://Private/OpenRouter/credential\"",
+                                   "1Password: op read \"op://Private/OpenRouter/credential\""))
+                            Text(T("Bitwarden : bw get password \"OpenRouter\"",
+                                   "Bitwarden: bw get password \"OpenRouter\""))
+                            Text(T("pass : pass show openrouter/api-key",
+                                   "pass: pass show openrouter/api-key"))
+                            Text(T("Trousseau macOS : security find-generic-password -s openrouter -w",
+                                   "macOS Keychain: security find-generic-password -s openrouter -w"))
+                            Text(T("Variable : printenv OPENROUTER_API_KEY",
+                                   "Variable: printenv OPENROUTER_API_KEY"))
+                        }
+                        .font(.system(size: 10.5, design: .monospaced))
+                        .foregroundStyle(GuezPalette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                    }
+                    if let warning = credentials.storageWarning {
+                        RowDivider()
+                        Text(warning)
+                            .font(.rubik(11, .regular))
+                            .foregroundStyle(GuezPalette.critical)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                    }
+                    if let status = credentials.status {
+                        RowDivider()
+                        Text(status)
+                            .font(.rubik(11, .regular))
+                            .foregroundStyle(GuezPalette.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                    }
+                    RowDivider()
+                    HStack(spacing: 12) {
+                        InlineLinkButton(title: T("Effacer les clés et réglages", "Clear keys and settings")) {
+                            ui.showClearConfirm = true
+                        }
+                        Spacer(minLength: 10)
+                        if credentials.storageMode != .keychain {
+                            InlineLinkButton(title: T("Recharger les clés", "Reload keys"), color: GuezPalette.muted) {
+                                Task {
+                                    await credentials.reloadKeys()
+                                    store.refreshAll()
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                }
             }
 
             GuezSection(title: "OpenCode Go") {
                 CLIPathRow(
-                    title: "OpenCode CLI",
+                    title: "OpenCode Go",
                     path: store.openCodeCLIPath,
                     hasOverride: store.config.openCodeCLIPath != nil,
                     onPick: { pickExecutable(for: .openCodeGo) },
-                    onReset: { resetPath(for: .openCodeGo) }
+                    onReset: { resetPath(for: .openCodeGo) },
+                    onRedetect: { store.redetectCLIs() }
                 )
                 RowDivider()
                 TestRow(provider: .openCodeGo, store: store)
@@ -844,11 +1025,12 @@ private struct AccountsSettingsView: View {
 
             GuezSection(title: "Grok Ultra") {
                 CLIPathRow(
-                    title: "Grok CLI",
+                    title: "Grok Ultra",
                     path: store.grokCLIPath,
                     hasOverride: store.config.grokCLIPath != nil,
                     onPick: { pickExecutable(for: .grokUltra) },
-                    onReset: { resetPath(for: .grokUltra) }
+                    onReset: { resetPath(for: .grokUltra) },
+                    onRedetect: { store.redetectCLIs() }
                 )
                 RowDivider()
                 TestRow(provider: .grokUltra, store: store)
@@ -865,7 +1047,7 @@ private struct AccountsSettingsView: View {
                     .frame(width: 180)
                 }
                 RowDivider()
-                SettingsRow(title: T("Jour d'ancrage du cycle", "Cycle anchor day")) {
+                SettingsRow(title: T("Début du cycle", "Cycle start day")) {
                     HStack(spacing: 10) {
                         Slider(
                             value: Binding(
@@ -887,15 +1069,17 @@ private struct AccountsSettingsView: View {
                 switch credentials.storageMode {
                 case .keychain:
                     LabeledFieldRow(
-                        label: T("Clé d'inférence (tm_vk_…, pour le solde)", "Inference key (tm_vk_…, for balance)"),
-                        placeholder: "tm_vk_…",
-                        text: $credentials.credentials.routerPlusInferenceKey
+                        label: T("Clé de gestion", "Management key"),
+                        placeholder: T("Collez votre clé", "Paste your key"),
+                        text: $credentials.credentials.routerPlusManagementKey,
+                        hint: T("Nécessaire pour lire l'usage du forfait.", "Required to read plan usage.")
                     )
                     RowDivider()
                     LabeledFieldRow(
-                        label: T("Clé management lecture (tm_mk_…)", "Management read key (tm_mk_…)"),
-                        placeholder: "tm_mk_…",
-                        text: $credentials.credentials.routerPlusManagementKey
+                        label: T("Clé d'inférence", "Inference key"),
+                        placeholder: T("Collez votre clé", "Paste your key"),
+                        text: $credentials.credentials.routerPlusInferenceKey,
+                        hint: T("Optionnelle : affiche le solde de crédit.", "Optional: shows your credit balance.")
                     )
                 case .environment:
                     LabeledFieldRow(secure: false,
@@ -930,9 +1114,12 @@ private struct AccountsSettingsView: View {
                 switch credentials.storageMode {
                 case .keychain:
                     LabeledFieldRow(
-                        label: T("Clé API OpenRouter (sk-or-v1-…)", "OpenRouter API key (sk-or-v1-…)"),
-                        placeholder: "sk-or-v1-…",
-                        text: $credentials.credentials.openRouterKey
+                        label: T("Clé API", "API key"),
+                        placeholder: T("Collez votre clé", "Paste your key"),
+                        text: $credentials.credentials.openRouterKey,
+                        hint: T("Gratuite sur openrouter.ai/keys", "Free at openrouter.ai/keys"),
+                        linkTitle: T("Ouvrir openrouter.ai/keys", "Open openrouter.ai/keys"),
+                        linkURL: URL(string: "https://openrouter.ai/keys")
                     )
                 case .environment:
                     LabeledFieldRow(secure: false,
@@ -950,6 +1137,15 @@ private struct AccountsSettingsView: View {
                 RowDivider()
                 TestRow(provider: .openRouter, store: store)
             }
+        }
+        .alert(T("Effacer toutes les clés ?", "Clear all keys?"), isPresented: $ui.showClearConfirm) {
+            Button(T("Annuler", "Cancel"), role: .cancel) {}
+            Button(T("Effacer", "Clear"), role: .destructive) {
+                credentials.clearAllSecrets()
+            }
+        } message: {
+            Text(T("Les clés enregistrées sur ce Mac seront supprimées. Cette action est définitive.",
+                   "Keys saved on this Mac will be removed. This cannot be undone."))
         }
     }
 }
