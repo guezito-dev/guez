@@ -2,7 +2,7 @@
 
 **Your AI plans, at a glance.**
 
-guez is a small macOS menu bar app that shows how much of your AI plans and API budgets is left. It supports 19 providers: plans and quotas, account balances and monthly API spend, with a compact menu bar readout, a hover panel and a detailed popover.
+guez is a small macOS menu bar app that shows how much of your AI plans and API budgets is left. It supports 27 providers: plans and quotas, account balances and monthly API spend, with a compact menu bar readout, a hover panel and a detailed popover.
 
 ![guez](docs/screenshots/hero.png)
 
@@ -11,8 +11,9 @@ guez is a small macOS menu bar app that shows how much of your AI plans and API 
 - Menu bar at a glance: remaining or used percentages, color thresholds, compact mode on narrow screens.
 - Hover panel with every provider, reset time and remaining budget.
 - Popover with meters, reset times, errors and credit balance.
-- 19 providers: RouterPlus Pass, OpenCode Go, OpenRouter, Grok Ultra, Z.ai GLM, MiniMax, Synthetic, ElevenLabs, DeepSeek, Moonshot Kimi, Stability AI, Deepgram, Anthropic Claude, OpenAI, Cursor, GitHub Copilot, Together AI, Fireworks AI and Vercel.
-- The four original plans stay enabled by default. Additional providers are disabled until you save a key for them, then enabled automatically.
+- 27 providers: RouterPlus Pass, OpenCode Go, OpenRouter, Grok Ultra, Z.ai GLM, MiniMax, Synthetic, ElevenLabs, DeepSeek, Moonshot Kimi, Stability AI, Deepgram, Anthropic Claude, OpenAI, Cursor, GitHub Copilot, Together AI, Fireworks AI, Vercel, Claude Code, Codex, Gemini, Antigravity, Copilot CLI, Cursor CLI, Amp and Kiro.
+- The four original plans stay enabled by default. Additional providers are disabled until you save a key for them or enable them in Settings > Accounts. Detected CLIs and local sources show as ready, and the Search button enables detected CLIs.
+- CLI and local sources: non-interactive CLIs (Antigravity, Codex, Copilot CLI, Cursor CLI, Amp, Kiro) and read-only local credentials (Claude Code statusline or OAuth, Gemini CLI OAuth). guez never refreshes or stores those tokens.
 - Keys in the macOS Keychain by default. No plaintext credentials file.
 - Bring your own secret manager: environment variables or any command that prints a key to standard output (1Password, Bitwarden, pass, macOS Keychain CLI, and others).
 - Make it yours: provider order, badges, thresholds, colors, refresh interval, language (English or French) and CLI paths.
@@ -85,8 +86,16 @@ Environment variables and external commands remain available under **Advanced op
 | Together AI | `GET https://api.together.ai/v1/org/billing/usage` | Organization-scoped API key, not a project key. Monthly spend. |
 | Fireworks AI | `GET https://api.fireworks.ai/v1/accounts` then `/billing/summary` | Account API key. Monthly spend. |
 | Vercel | `GET https://api.vercel.com/v1/billing/charges` | Vercel token with billing access for the team. Monthly spend. |
+| Claude Code | Local statusline JSON bridge or `GET https://api.anthropic.com/api/oauth/usage` | Statusline bridge (no key) or read-only Claude Code OAuth token. 5 hour and weekly windows. |
+| Codex | Local `codex app-server` JSON-RPC, fallback `~/.codex/auth.json` and `GET https://chatgpt.com/backend-api/wham/usage` | CLI login or read-only local OAuth token. 5 hour and weekly windows. |
+| Gemini | Local `~/.gemini/oauth_creds.json` then `cloudcode-pa.googleapis.com` quota endpoints | Read-only Gemini CLI OAuth token. Workspace accounts only. |
+| Antigravity | Local `agy usage --json` | CLI login. Gemini, Claude and GPT buckets. |
+| Copilot CLI | Local `copilot --headless --no-auto-update --stdio` JSON-RPC | CLI login. Premium requests, chat and completions quotas. |
+| Cursor CLI | Local `cursor-agent usage` | CLI login. Monthly limit and next reset. |
+| Amp | Local `amp usage` | CLI login. Free, tier, subscription, individual and workspace credits. |
+| Kiro | Local `kiro-cli chat --no-interactive "/usage"` | CLI login. Monthly and bonus credits. |
 
-CLI paths can be set in Settings > Accounts or with the `GUEZ_OPENCODE_CLI` and `GUEZ_GROK_CLI` environment variables. See [docs/providers.md](docs/providers.md) for details and troubleshooting.
+CLI paths can be set in Settings > Accounts or with the `GUEZ_OPENCODE_CLI`, `GUEZ_GROK_CLI`, `GUEZ_ANTIGRAVITY_CLI`, `GUEZ_CODEX_CLI`, `GUEZ_COPILOT_CLI`, `GUEZ_CURSOR_CLI`, `GUEZ_AMP_CLI` and `GUEZ_KIRO_CLI` environment variables. See [docs/providers.md](docs/providers.md) for details and troubleshooting.
 
 ## Key storage and security
 
@@ -122,7 +131,7 @@ Settings are also editable from the app. The default palette is "Néon rétro": 
 ## Command line
 
 ```sh
-# Run the built-in test suite (444 checks)
+# Run the built-in test suite (504 checks)
 ./dist/guez.app/Contents/MacOS/guez --self-test
 
 # Also exercise the real macOS Keychain with a temporary service

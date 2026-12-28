@@ -7,7 +7,7 @@ This folder contains the presentation video and its poster.
 
 The hero image and UI screenshots are in `docs/screenshots`.
 
-Visual direction: flat ink `#0B0B0B`, panels `#141414`, 1 px borders `#262626`, cream `#F4F2EA`, coral `#E2664B`, Unbounded and Rubik. Square corners, no gradients, no halos, no grid, no shadows, no generated images. Every capture comes from the real app in demo mode. The hero and video mention 19 providers: plans, balances and API spend.
+Visual direction: flat ink `#0B0B0B`, panels `#141414`, 1 px borders `#262626`, cream `#F4F2EA`, coral `#E2664B`, Unbounded and Rubik. Square corners, no gradients, no halos, no grid, no shadows, no generated images. Every capture comes from the real app in demo mode. The hero and video mention 27 providers: plans, balances and API spend.
 
 ## How it was generated
 

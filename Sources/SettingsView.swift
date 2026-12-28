@@ -689,10 +689,7 @@ private struct ProviderStatusRow: View {
     @ObservedObject private var l10n = L10n.shared
 
     private var statusText: String {
-        if provider.isCLIProvider {
-            return ready ? T("Prêt", "Ready") : T("Non installé", "Not installed")
-        }
-        return ready ? T("Clé enregistrée", "Key saved") : T("Clé à ajouter", "Key needed")
+        provider.statusText(ready: ready)
     }
 
     var body: some View {
@@ -798,16 +795,27 @@ private struct TestRow: View {
     }
 }
 
+private final class ProviderAccountUIState: ObservableObject {
+    @Published var bridgeError: String?
+}
+
 private struct ProviderAccountSection: View {
     let provider: ProviderID
     @ObservedObject var store: UsageStore
     @ObservedObject var credentials: CredentialsStore
     @ObservedObject private var l10n = L10n.shared
+    @StateObject private var ui = ProviderAccountUIState()
 
     private var cliPath: String? {
         switch provider {
         case .openCodeGo: return store.openCodeCLIPath
         case .grokUltra: return store.grokCLIPath
+        case .antigravity: return store.antigravityCLIPath
+        case .codex: return store.codexCLIPath
+        case .copilotCLI: return store.copilotCLIPath
+        case .cursorCLI: return store.cursorCLIPath
+        case .amp: return store.ampCLIPath
+        case .kiro: return store.kiroCLIPath
         default: return nil
         }
     }
@@ -816,6 +824,12 @@ private struct ProviderAccountSection: View {
         switch provider {
         case .openCodeGo: return store.config.openCodeCLIPath != nil
         case .grokUltra: return store.config.grokCLIPath != nil
+        case .antigravity: return store.config.antigravityCLIPath != nil
+        case .codex: return store.config.codexCLIPath != nil
+        case .copilotCLI: return store.config.copilotCLIPath != nil
+        case .cursorCLI: return store.config.cursorCLIPath != nil
+        case .amp: return store.config.ampCLIPath != nil
+        case .kiro: return store.config.kiroCLIPath != nil
         default: return false
         }
     }
@@ -831,6 +845,12 @@ private struct ProviderAccountSection: View {
             switch provider {
             case .openCodeGo: store.config.openCodeCLIPath = url.path
             case .grokUltra: store.config.grokCLIPath = url.path
+            case .antigravity: store.config.antigravityCLIPath = url.path
+            case .codex: store.config.codexCLIPath = url.path
+            case .copilotCLI: store.config.copilotCLIPath = url.path
+            case .cursorCLI: store.config.cursorCLIPath = url.path
+            case .amp: store.config.ampCLIPath = url.path
+            case .kiro: store.config.kiroCLIPath = url.path
             default: break
             }
         }
@@ -840,7 +860,102 @@ private struct ProviderAccountSection: View {
         switch provider {
         case .openCodeGo: store.config.openCodeCLIPath = nil
         case .grokUltra: store.config.grokCLIPath = nil
+        case .antigravity: store.config.antigravityCLIPath = nil
+        case .codex: store.config.codexCLIPath = nil
+        case .copilotCLI: store.config.copilotCLIPath = nil
+        case .cursorCLI: store.config.cursorCLIPath = nil
+        case .amp: store.config.ampCLIPath = nil
+        case .kiro: store.config.kiroCLIPath = nil
         default: break
+        }
+    }
+
+    private var enabledBinding: Binding<Bool> {
+        Binding(
+            get: { store.config.providers.first(where: { $0.id == provider })?.enabled ?? false },
+            set: { newValue in
+                if let index = store.config.providers.firstIndex(where: { $0.id == provider }) {
+                    store.config.providers[index].enabled = newValue
+                }
+            }
+        )
+    }
+
+    private var statuslineBridgeBinding: Binding<Bool> {
+        Binding(
+            get: { store.config.resolvedClaudeCodeStatuslineBridge },
+            set: { newValue in
+                do {
+                    if newValue {
+                        try ClaudeStatuslineBridge.install()
+                    } else {
+                        try ClaudeStatuslineBridge.uninstall()
+                    }
+                    store.config.claudeCodeStatuslineBridge = newValue
+                    if newValue { store.enableProvider(.claudeCode) }
+                    ui.bridgeError = nil
+                } catch {
+                    ui.bridgeError = ProviderFetcher.friendlyMessage(error)
+                    store.config.claudeCodeStatuslineBridge = false
+                }
+            }
+        )
+    }
+
+    private var claudeOAuthBinding: Binding<Bool> {
+        Binding(
+            get: { store.config.resolvedClaudeCodeOAuth },
+            set: { newValue in
+                store.config.claudeCodeOAuthEnabled = newValue
+                if newValue { store.enableProvider(.claudeCode) }
+            }
+        )
+    }
+
+    private var localSourceOptions: some View {
+        Group {
+            if provider == .claudeCode {
+                SettingsRow(title: T("Pont statusline", "Statusline bridge")) {
+                    ToggleSwitch(isOn: statuslineBridgeBinding)
+                }
+                RowDivider()
+                Text(T("Installe un pont dans ~/.claude/settings.json (sauvegarde avant modification) pour lire les limites 5 h et semaine sans clé. La statusline précédente est conservée.",
+                       "Installs a bridge in ~/.claude/settings.json (backed up before editing) to read 5 h and week limits without a key. Any previous statusline is preserved."))
+                    .font(.rubik(11, .regular))
+                    .foregroundStyle(GuezPalette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                if let bridgeError = ui.bridgeError {
+                    RowDivider()
+                    Text(bridgeError)
+                        .font(.rubik(11, .regular))
+                        .foregroundStyle(GuezPalette.critical)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                }
+                RowDivider()
+                SettingsRow(title: T("Lire aussi le jeton OAuth", "Also read OAuth token")) {
+                    ToggleSwitch(isOn: claudeOAuthBinding)
+                }
+                RowDivider()
+                Text(T("Lecture seule du trousseau Claude Code ou de ~/.claude/.credentials.json. Le jeton n'est jamais rafraîchi ni enregistré par guez.",
+                       "Read-only access to the Claude Code Keychain item or ~/.claude/.credentials.json. The token is never refreshed or stored by guez."))
+                    .font(.rubik(11, .regular))
+                    .foregroundStyle(GuezPalette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+            } else if provider == .gemini {
+                Text(T("Lit ~/.gemini/oauth_creds.json en lecture seule, sans rafraîchir le jeton. Les quotas OAuth Gemini CLI sont réservés aux comptes Workspace.",
+                       "Reads ~/.gemini/oauth_creds.json in read-only mode without refreshing the token. Gemini CLI OAuth quotas are limited to Workspace accounts."))
+                    .font(.rubik(11, .regular))
+                    .foregroundStyle(GuezPalette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+            }
         }
     }
 
@@ -912,6 +1027,10 @@ private struct ProviderAccountSection: View {
     var body: some View {
         GuezSection(title: provider.displayName) {
             if provider.isCLIProvider {
+                SettingsRow(title: T("Activé", "Enabled")) {
+                    ToggleSwitch(isOn: enabledBinding)
+                }
+                RowDivider()
                 CLIPathRow(
                     title: provider.displayName,
                     path: cliPath,
@@ -920,6 +1039,14 @@ private struct ProviderAccountSection: View {
                     onReset: resetPath,
                     onRedetect: { store.redetectCLIs() }
                 )
+                RowDivider()
+                TestRow(provider: provider, store: store)
+            } else if provider.isLocalSourceProvider {
+                SettingsRow(title: T("Activé", "Enabled")) {
+                    ToggleSwitch(isOn: enabledBinding)
+                }
+                RowDivider()
+                localSourceOptions
                 RowDivider()
                 TestRow(provider: provider, store: store)
             } else {

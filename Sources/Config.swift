@@ -142,6 +142,16 @@ struct AppConfig: Codable, Equatable {
     /// Optional explicit local CLI paths (nil = auto-detect).
     var openCodeCLIPath: String?
     var grokCLIPath: String?
+    var antigravityCLIPath: String?
+    var codexCLIPath: String?
+    var copilotCLIPath: String?
+    var cursorCLIPath: String?
+    var ampCLIPath: String?
+    var kiroCLIPath: String?
+    /// Optional Claude Code OAuth token read (statusline stays the default source).
+    var claudeCodeOAuthEnabled: Bool?
+    /// Optional Claude Code statusline bridge installed in ~/.claude/settings.json.
+    var claudeCodeStatuslineBridge: Bool?
 
     // guez "Neon retro" palette: electric turquoise, signal yellow, neon magenta.
     static let defaultOKColor = "#00E5C3"
@@ -170,12 +180,22 @@ struct AppConfig: Codable, Equatable {
             compactBar: .auto,
             language: .system,
             openCodeCLIPath: nil,
-            grokCLIPath: nil
+            grokCLIPath: nil,
+            antigravityCLIPath: nil,
+            codexCLIPath: nil,
+            copilotCLIPath: nil,
+            cursorCLIPath: nil,
+            ampCLIPath: nil,
+            kiroCLIPath: nil,
+            claudeCodeOAuthEnabled: false,
+            claudeCodeStatuslineBridge: false
         )
     }
 
     var resolvedCompactBar: CompactBarMode { compactBar ?? .auto }
     var resolvedLanguage: AppLanguage { language ?? .system }
+    var resolvedClaudeCodeOAuth: Bool { claudeCodeOAuthEnabled ?? false }
+    var resolvedClaudeCodeStatuslineBridge: Bool { claudeCodeStatuslineBridge ?? false }
 
     func normalized() -> AppConfig {
         var copy = self
@@ -206,6 +226,14 @@ struct AppConfig: Codable, Equatable {
         copy.language = copy.language ?? .system
         copy.openCodeCLIPath = AppConfig.cleanPath(copy.openCodeCLIPath)
         copy.grokCLIPath = AppConfig.cleanPath(copy.grokCLIPath)
+        copy.antigravityCLIPath = AppConfig.cleanPath(copy.antigravityCLIPath)
+        copy.codexCLIPath = AppConfig.cleanPath(copy.codexCLIPath)
+        copy.copilotCLIPath = AppConfig.cleanPath(copy.copilotCLIPath)
+        copy.cursorCLIPath = AppConfig.cleanPath(copy.cursorCLIPath)
+        copy.ampCLIPath = AppConfig.cleanPath(copy.ampCLIPath)
+        copy.kiroCLIPath = AppConfig.cleanPath(copy.kiroCLIPath)
+        copy.claudeCodeOAuthEnabled = copy.claudeCodeOAuthEnabled ?? false
+        copy.claudeCodeStatuslineBridge = copy.claudeCodeStatuslineBridge ?? false
         copy.okColorHex = AppConfig.validHex(copy.okColorHex, fallback: AppConfig.defaultOKColor)
         copy.warningColorHex = AppConfig.validHex(copy.warningColorHex, fallback: AppConfig.defaultWarningColor)
         copy.criticalColorHex = AppConfig.validHex(copy.criticalColorHex, fallback: AppConfig.defaultCriticalColor)

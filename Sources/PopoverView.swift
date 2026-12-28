@@ -112,13 +112,7 @@ struct PopoverView: View {
         let ids = ProviderID.allCases.filter { $0.isOriginal || store.isProviderReady($0) }
         return ids.map { id in
             let ready = store.isProviderReady(id)
-            let status: String
-            if id.isCLIProvider {
-                status = ready ? T("Prêt", "Ready") : T("Non installé", "Not installed")
-            } else {
-                status = ready ? T("Clé enregistrée", "Key saved") : T("Clé à ajouter", "Key needed")
-            }
-            return (id, status, ready)
+            return (id, id.statusText(ready: ready), ready)
         }
     }
 

@@ -893,7 +893,7 @@ enum SelfTest {
         c.equal(ProviderFailure.url(URLError(.notConnectedToInternet)).message, "Pas de connexion Internet.", "erreur réseau : message clair")
 
         // MARK: Additional providers
-        c.equal(ProviderID.allCases.count, 19, "dix-neuf fournisseurs disponibles")
+        c.equal(ProviderID.allCases.count, 27, "vingt-sept fournisseurs disponibles")
         c.equal(ProviderID.anthropic.displayName, "Anthropic Claude", "nom Anthropic")
         c.equal(ProviderID.anthropic.defaultBadge, "CL", "sigle Anthropic")
         c.equal(ProviderID.anthropic.category, .spend, "Anthropic : dépense")
@@ -904,7 +904,7 @@ enum SelfTest {
         c.equal(ProviderID.openCodeGo.isCLIProvider, true, "OpenCode Go : CLI")
         c.equal(ProviderID.anthropic.keySpecs.count, 1, "Anthropic : un champ de clé")
         c.equal(ProviderID.routerPlus.keySpecs.count, 2, "RouterPlus : deux champs de clé")
-        c.equal(AppConfig.default.providers.count, 19, "config par défaut : dix-neuf fournisseurs")
+        c.equal(AppConfig.default.providers.count, 27, "config par défaut : vingt-sept fournisseurs")
         c.equal(AppConfig.default.providers.filter { $0.enabled }.count, 4, "config par défaut : quatre forfaits activés")
         c.equal(AppConfig.default.providers.first(where: { $0.id == .anthropic })?.enabled, false, "nouveau fournisseur désactivé par défaut")
         c.equal(AppConfig.default.providers.first(where: { $0.id == .openCodeGo })?.enabled, true, "forfait d'origine activé par défaut")
@@ -1049,9 +1049,132 @@ enum SelfTest {
         let zeroDeepSeek = try! DeepSeekProvider.parse("{\"is_available\":false,\"balance_infos\":[{\"currency\":\"USD\",\"total_balance\":\"0.00\"}]}".data(using: .utf8)!, now: Date())
         let zeroSegments = BarBuilder.segments(config: spendConfig, readings: [.deepSeek: zeroDeepSeek])
         c.equal(zeroSegments.first?.level, .critical, "barre : solde épuisé en critique")
-        c.equal(ProviderID.allCases.filter { $0.category == .quota }.count, 8, "huit fournisseurs de quota")
+        c.equal(ProviderID.allCases.filter { $0.category == .quota }.count, 16, "seize fournisseurs de quota")
         c.equal(ProviderID.allCases.filter { $0.category == .balance }.count, 4, "quatre fournisseurs de solde")
         c.equal(ProviderID.allCases.filter { $0.category == .spend }.count, 7, "sept fournisseurs de dépense")
+
+        // MARK: Second wave: CLI and OAuth providers
+        c.equal(ProviderID.codex.isCLIProvider, true, "Codex : CLI")
+        c.equal(ProviderID.claudeCode.isLocalSourceProvider, true, "Claude Code : source locale")
+        c.equal(ProviderID.gemini.isLocalSourceProvider, true, "Gemini : source locale")
+        c.equal(ProviderID.claudeCode.statusText(ready: true), "Source détectée", "statut source locale prête")
+        c.equal(ProviderID.codex.statusText(ready: false), "Non installé", "statut CLI absente")
+        c.equal(ProviderID.codex.requiredKeys, [], "Codex : aucune clé")
+        c.equal(ProviderID.claudeCode.keySpecs.count, 0, "Claude Code : aucun champ de clé")
+        c.equal(AppConfig.default.providers.first(where: { $0.id == .codex })?.enabled, false, "Codex désactivé par défaut")
+        c.equal(AppConfig.default.resolvedClaudeCodeOAuth, false, "Claude OAuth désactivé par défaut")
+        c.equal(AppConfig.default.resolvedClaudeCodeStatuslineBridge, false, "pont statusline désactivé par défaut")
+
+        let antigravityJSON = "{\"status\":\"SUCCESS\",\"command\":{\"name\":\"usage\",\"data\":{\"groups\":[{\"name\":\"Gemini Models\",\"buckets\":[{\"id\":\"g5\",\"name\":\"5 h\",\"window\":\"5h\",\"remaining_fraction\":0.8,\"reset_time\":\"2026-12-28T18:00:00Z\"},{\"id\":\"gw\",\"window\":\"weekly\",\"remaining_fraction\":0.4,\"reset_time\":\"2027-01-04T00:00:00Z\"}]}]}}}".data(using: .utf8)!
+        let antigravityReading = try! AntigravityProvider.parse(antigravityJSON, now: Date())
+        c.equal(antigravityReading.meters.count, 2, "Antigravity : deux fenêtres")
+        c.close(antigravityReading.remainingPercent ?? -1, 40, "Antigravity : fenêtre la plus contrainte", tolerance: 0.0001)
+        c.equal(antigravityReading.meters.first(where: { $0.id.hasSuffix("gw") })?.resetsAt, Formatting.parseISO("2027-01-04T00:00:00Z"), "Antigravity : date de reset")
+
+        let codexAppText = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}\n{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"rateLimits\":{\"limitId\":\"codex\",\"planType\":\"plus\",\"primary\":{\"usedPercent\":12.5,\"windowDurationMins\":300,\"resetsAt\":1798500000},\"secondary\":{\"usedPercent\":41.2,\"windowDurationMins\":10080,\"resetsAt\":1799000000}},\"rateLimitResetCredits\":{\"availableCount\":2}}}\n"
+        let codexReading = try! CodexProvider.parseAppServer(codexAppText, now: Date())
+        c.equal(codexReading.meters.count, 2, "Codex app-server : deux fenêtres")
+        c.close(codexReading.remainingPercent ?? -1, 58.8, "Codex app-server : reste hebdomadaire", tolerance: 0.0001)
+        c.equal(codexReading.plan, "Plus", "Codex app-server : formule")
+        c.check(codexReading.notes.contains(where: { $0.contains("2") }), "Codex app-server : crédits de reset")
+
+        let codexWhamJSON = "{\"plan_type\":\"pro\",\"rate_limit\":{\"primary_window\":{\"used_percent\":10,\"limit_window_seconds\":18000,\"reset_at\":1798500000},\"secondary_window\":{\"used_percent\":50,\"limit_window_seconds\":604800,\"reset_at\":1799000000}}}".data(using: .utf8)!
+        let codexWhamReading = try! CodexProvider.parseWham(codexWhamJSON, now: Date())
+        c.close(codexWhamReading.remainingPercent ?? -1, 50, "Codex wham : reste hebdomadaire", tolerance: 0.0001)
+        c.equal(codexWhamReading.plan, "Pro", "Codex wham : formule")
+
+        let copilotBody = "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"quotaSnapshots\":{\"premium_interactions\":{\"isUnlimitedEntitlement\":false,\"entitlementRequests\":300,\"usedRequests\":75,\"remainingPercentage\":75,\"resetDate\":\"2027-01-01T00:00:00Z\"},\"chat\":{\"isUnlimitedEntitlement\":true,\"entitlementRequests\":0,\"usedRequests\":0}}}}"
+        let copilotText = "Content-Length: \(copilotBody.utf8.count)\r\n\r\n\(copilotBody)"
+        let copilotReading = try! CopilotCLIProvider.parse(copilotText, now: Date())
+        c.equal(copilotReading.meters.count, 1, "Copilot CLI : forfait illimité ignoré")
+        c.close(copilotReading.remainingPercent ?? -1, 75, "Copilot CLI : reste", tolerance: 0.0001)
+
+        let cursorText = "Plan: Pro\nMonthly limit: 25%\nNext reset: January 6, 08:00\n"
+        let cursorCLIReading = try! CursorCLIProvider.parse(cursorText, now: Formatting.parseISO("2026-12-28T12:00:00Z")!)
+        c.equal(cursorCLIReading.plan, "Pro", "Cursor CLI : formule")
+        c.close(cursorCLIReading.remainingPercent ?? -1, 75, "Cursor CLI : reste mensuel", tolerance: 0.0001)
+        c.equal(cursorCLIReading.meters.first?.resetsAt, Formatting.parseISO("2027-01-06T08:00:00Z"), "Cursor CLI : prochain reset")
+        let cursorWeeklyText = "Plan: Ultra\nWeekly limit: 12%\nNext reset: January 2, 14:19\n"
+        let cursorWeeklyReading = try! CursorCLIProvider.parse(cursorWeeklyText, now: Formatting.parseISO("2026-12-28T12:00:00Z")!)
+        c.equal(cursorWeeklyReading.meters.first?.id, "weekly", "Cursor CLI : limite hebdomadaire")
+        c.close(cursorWeeklyReading.remainingPercent ?? -1, 88, "Cursor CLI : reste hebdomadaire", tolerance: 0.0001)
+        c.equal(cursorWeeklyReading.meters.first?.resetsAt, Formatting.parseISO("2027-01-02T14:19:00Z"), "Cursor CLI : reset hebdomadaire")
+
+        let ampText = """
+        Signed in as user@example.com (team)
+        Amp Free: 61% remaining today (resets daily)
+        Amp Megawatt Tier: agent usage $18.57 of $20 remaining (93%), orb usage 732.8h of 750h a1.small orb hours remaining (98%) - period 2026-09-13 to 2026-10-13, resets upon renewal in 27 days
+        Individual credits: $25.64 remaining
+        Workspace Test Team: $7.25 remaining
+        """
+        let ampReading = try! AmpProvider.parse(ampText, now: Date())
+        c.equal(ampReading.meters.count, 2, "Amp : deux fenêtres")
+        c.equal(ampReading.plan, "Megawatt", "Amp : formule")
+        c.close(ampReading.meters.first(where: { $0.id == "amp-free-daily" })?.remainingPercent ?? -1, 61, "Amp Free : reste quotidien", tolerance: 0.0001)
+        c.close(ampReading.meters.first(where: { $0.id == "amp-tier" })?.remainingPercent ?? -1, 92.85, "Amp Tier : reste", tolerance: 0.0001)
+        c.check(ampReading.notes.contains(where: { $0.contains("25") }), "Amp : crédits individuels en note")
+
+        let kiroText = """
+        ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+        ┃                                                          | KIRO FREE      ┃
+        ┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫
+        ┃ Monthly credits:                                                          ┃
+        ┃ ████████████████████████████████████████████████████████ 25% (resets on 01/01) ┃
+        ┃                              (12.50 of 50 covered in plan)                 ┃
+        ┃ Bonus credits:                                                            ┃
+        ┃ 0.00/100 credits used, expires in 88 days                                 ┃
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+        """
+        let kiroReading = try! KiroProvider.parse(kiroText, now: Formatting.parseISO("2026-12-28T12:00:00Z")!)
+        c.equal(kiroReading.plan, "KIRO FREE", "Kiro : formule")
+        c.equal(kiroReading.meters.count, 2, "Kiro : crédits mensuels et bonus")
+        c.close(kiroReading.meters.first(where: { $0.id == "monthly" })?.usedPercent ?? -1, 25, "Kiro : pourcentage utilisé", tolerance: 0.0001)
+        c.equal(kiroReading.meters.first(where: { $0.id == "monthly" })?.resetsAt, Formatting.parseISO("2027-01-01T00:00:00Z"), "Kiro : date de reset")
+
+        let claudeStatusJSON = "{\"model\":{\"display_name\":\"Opus\"},\"rate_limits\":{\"five_hour\":{\"used_percentage\":23.5,\"resets_at\":1738425600},\"seven_day\":{\"used_percentage\":41.2,\"resets_at\":1738857600}}}".data(using: .utf8)!
+        let claudeStatusReading = try! ClaudeCodeProvider.parseStatusline(claudeStatusJSON, now: Date())
+        c.equal(claudeStatusReading.meters.count, 2, "Claude statusline : deux fenêtres")
+        c.close(claudeStatusReading.remainingPercent ?? -1, 58.8, "Claude statusline : reste hebdomadaire", tolerance: 0.0001)
+        c.check(claudeStatusReading.notes.contains(where: { $0.contains("Opus") }), "Claude statusline : modèle en note")
+
+        let claudeOAuthJSON = "{\"five_hour\":{\"utilization\":10,\"resets_at\":\"2026-12-28T18:00:00Z\"},\"seven_day\":{\"utilization\":60,\"resets_at\":\"2027-01-04T00:00:00Z\"},\"extra_usage\":{\"is_enabled\":true,\"monthly_limit\":1000,\"used_credits\":250}}".data(using: .utf8)!
+        let claudeOAuthReading = try! ClaudeCodeProvider.parseOAuthUsage(claudeOAuthJSON, now: Date())
+        c.close(claudeOAuthReading.remainingPercent ?? -1, 40, "Claude OAuth : reste hebdomadaire", tolerance: 0.0001)
+        c.check(claudeOAuthReading.notes.contains(where: { $0.contains("2,50") }), "Claude OAuth : usage supplémentaire en note")
+
+        let geminiQuotaJSON = "{\"buckets\":[{\"modelId\":\"gemini-2.5-pro\",\"tokenType\":\"REQUESTS\",\"remainingFraction\":0.8,\"resetTime\":\"2026-12-29T00:00:00Z\"},{\"modelId\":\"gemini-2.5-pro\",\"tokenType\":\"TOKENS\",\"remainingFraction\":0.5,\"resetTime\":\"2026-12-29T00:00:00Z\"},{\"modelId\":\"gemini-2.5-flash\",\"remainingFraction\":0.9}]}".data(using: .utf8)!
+        let geminiReading = try! GeminiOAuthProvider.parseQuota(geminiQuotaJSON, now: Date())
+        c.equal(geminiReading.meters.count, 2, "Gemini : un compteur par modèle")
+        c.close(geminiReading.meters.first(where: { $0.id == "gemini-gemini-2.5-pro" })?.remainingPercent ?? -1, 50, "Gemini : bucket le plus contraint", tolerance: 0.0001)
+        c.close(geminiReading.remainingPercent ?? -1, 50, "Gemini : reste principal", tolerance: 0.0001)
+
+        // Claude Code statusline bridge: install, run, uninstall in a temporary home.
+        let bridgeClaude = tempDir.appendingPathComponent("claude-bridge")
+        let bridgeSupport = tempDir.appendingPathComponent("support-bridge")
+        try? FileManager.default.createDirectory(at: bridgeClaude, withIntermediateDirectories: true)
+        let originalSettings = "{\"theme\":\"dark\",\"statusLine\":{\"type\":\"command\",\"command\":\"echo old\"}}"
+        try? originalSettings.write(to: ClaudeStatuslineBridge.settingsURL(in: bridgeClaude), atomically: true, encoding: .utf8)
+        try? ClaudeStatuslineBridge.install(claudeDirectory: bridgeClaude, supportDirectory: bridgeSupport)
+        c.equal(ClaudeStatuslineBridge.checkInstalled(claudeDirectory: bridgeClaude, supportDirectory: bridgeSupport), true, "pont statusline : installé")
+        let installedData = try! Data(contentsOf: ClaudeStatuslineBridge.settingsURL(in: bridgeClaude))
+        let installedRoot = try! JSONSerialization.jsonObject(with: installedData) as! [String: Any]
+        c.equal(installedRoot["theme"] as? String, "dark", "pont statusline : réglages conservés")
+        let installedStatusLine = installedRoot["statusLine"] as? [String: Any]
+        c.equal(installedStatusLine?["command"] as? String, ClaudeStatuslineBridge.command(for: bridgeSupport), "pont statusline : commande enregistrée")
+        c.equal(FileManager.default.fileExists(atPath: ClaudeStatuslineBridge.backupURL(in: bridgeClaude).path), true, "pont statusline : sauvegarde créée")
+        let sampleStatusline = "{\"rate_limits\":{\"five_hour\":{\"used_percentage\":12}}}"
+        let bridgeRun = ProcessRunner.runSession(executable: "/bin/sh",
+                                                 arguments: [ClaudeStatuslineBridge.scriptURL(in: bridgeSupport).path],
+                                                 stdinText: sampleStatusline, timeout: 5, closeStdinAfterWrite: true)
+        c.equal(bridgeRun.stdout.trimmingCharacters(in: .whitespacesAndNewlines), "old", "pont statusline : ancienne statusline conservée")
+        let captured = try? String(contentsOf: ClaudeStatuslineBridge.statuslineURL(in: bridgeSupport), encoding: .utf8)
+        c.equal(captured, sampleStatusline, "pont statusline : JSON capturé")
+        try? ClaudeStatuslineBridge.uninstall(claudeDirectory: bridgeClaude, supportDirectory: bridgeSupport)
+        let restoredData = try! Data(contentsOf: ClaudeStatuslineBridge.settingsURL(in: bridgeClaude))
+        let restoredRoot = try! JSONSerialization.jsonObject(with: restoredData) as! [String: Any]
+        let restoredStatusLine = restoredRoot["statusLine"] as? [String: Any]
+        c.equal(restoredStatusLine?["command"] as? String, "echo old", "pont statusline : ancienne commande restaurée")
+        c.equal(ClaudeStatuslineBridge.checkInstalled(claudeDirectory: bridgeClaude, supportDirectory: bridgeSupport), false, "pont statusline : désinstallé")
 
         // Sensitive file removal.
         let sensitiveURL = tempDir.appendingPathComponent("sensitive.txt")

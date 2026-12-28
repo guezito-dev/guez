@@ -76,7 +76,7 @@ enum ProcessRunner {
                 env[key] = value
             }
         }
-        let extraPath = "/opt/homebrew/bin:/usr/local/bin:\(home)/.local/bin:\(home)/.grok/bin"
+        let extraPath = "/opt/homebrew/bin:/usr/local/bin:\(home)/.local/bin:\(home)/.grok/bin:\(home)/.npm-global/bin:\(home)/.bun/bin:\(home)/.cargo/bin:\(home)/.volta/bin:\(home)/.amp/bin:\(home)/.cursor/bin"
         env["PATH"] = [extraPath, parent["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"].joined(separator: ":")
         env["HOME"] = home
         env["PWD"] = workingDirectory
@@ -173,6 +173,175 @@ enum ProcessRunner {
                              timedOut: timedOut, launchError: nil)
     }
 
+    /// Runs a short-lived interactive CLI: writes `stdinText`, then stops as soon as
+    /// `stopWhen` matches the accumulated stdout (or the process exits / times out).
+    static func runSession(executable: String,
+                           arguments: [String],
+                           stdinText: String,
+                           timeout: TimeInterval = 20,
+                           allowedEnvPrefixes: [String] = [],
+                           closeStdinAfterWrite: Bool = false,
+                           stopWhen: ((String) -> Bool)? = nil) -> ProcessResult {
+        guard FileManager.default.isExecutableFile(atPath: executable) else {
+            return ProcessResult(exitCode: -1, stdout: "", stderr: "",
+                                 timedOut: false, launchError: T("exécutable introuvable", "executable not found"))
+        }
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
+        try? AppPaths.ensureSupportDirectory()
+        let workingDirectory = AppPaths.supportDirectory.path
+        process.currentDirectoryURL = URL(fileURLWithPath: workingDirectory)
+
+        let home = NSHomeDirectory()
+        process.environment = childEnvironment(from: ProcessInfo.processInfo.environment, home: home,
+                                               workingDirectory: workingDirectory, overrides: nil,
+                                               allowedEnvPrefixes: allowedEnvPrefixes,
+                                               includePasswordManagerEnv: false)
+
+        let outPipe = Pipe()
+        let errPipe = Pipe()
+        let inPipe = Pipe()
+        process.standardOutput = outPipe
+        process.standardError = errPipe
+        process.standardInput = inPipe
+
+        let outBox = DataBox(limit: 2 * 1024 * 1024)
+        let errBox = DataBox(limit: 256 * 1024)
+        let stateLock = NSLock()
+        var stoppedEarly = false
+        let exitSemaphore = DispatchSemaphore(value: 0)
+
+        outPipe.fileHandleForReading.readabilityHandler = { handle in
+            let chunk = handle.availableData
+            if chunk.isEmpty {
+                handle.readabilityHandler = nil
+                return
+            }
+            outBox.append(chunk)
+            guard let stopWhen else { return }
+            stateLock.lock()
+            let already = stoppedEarly
+            stateLock.unlock()
+            if !already, stopWhen(String(decoding: outBox.get(), as: UTF8.self)) {
+                stateLock.lock()
+                stoppedEarly = true
+                stateLock.unlock()
+                process.terminate()
+            }
+        }
+        errPipe.fileHandleForReading.readabilityHandler = { handle in
+            let chunk = handle.availableData
+            if chunk.isEmpty {
+                handle.readabilityHandler = nil
+            } else {
+                errBox.append(chunk)
+            }
+        }
+        process.terminationHandler = { _ in exitSemaphore.signal() }
+
+        do {
+            try process.run()
+        } catch {
+            outPipe.fileHandleForReading.readabilityHandler = nil
+            errPipe.fileHandleForReading.readabilityHandler = nil
+            return ProcessResult(exitCode: -1, stdout: "", stderr: "",
+                                 timedOut: false, launchError: error.localizedDescription)
+        }
+
+        if let data = stdinText.data(using: .utf8) {
+            try? inPipe.fileHandleForWriting.write(contentsOf: data)
+        }
+        if closeStdinAfterWrite {
+            try? inPipe.fileHandleForWriting.close()
+        }
+
+        var timedOut = false
+        if exitSemaphore.wait(timeout: .now() + max(0.2, timeout)) == .timedOut {
+            timedOut = true
+            process.terminate()
+            if exitSemaphore.wait(timeout: .now() + 2.0) == .timedOut {
+                kill(process.processIdentifier, SIGKILL)
+                _ = exitSemaphore.wait(timeout: .now() + 1.0)
+            }
+        }
+        try? inPipe.fileHandleForWriting.close()
+
+        Thread.sleep(forTimeInterval: 0.15)
+        outPipe.fileHandleForReading.readabilityHandler = nil
+        errPipe.fileHandleForReading.readabilityHandler = nil
+
+        let stdout = String(data: outBox.get(), encoding: .utf8) ?? ""
+        let stderr = String(data: errBox.get(), encoding: .utf8) ?? ""
+        stateLock.lock()
+        let early = stoppedEarly
+        stateLock.unlock()
+        let exitCode: Int32 = timedOut ? -2 : (early ? 0 : process.terminationStatus)
+        return ProcessResult(exitCode: exitCode, stdout: stdout, stderr: stderr,
+                             timedOut: timedOut, launchError: nil)
+    }
+
+    static func containsJSONRPCResponse(_ text: String, id: Int) -> Bool {
+        guard let regex = try? NSRegularExpression(pattern: "\"id\"\\s*:\\s*\(id)\\b") else { return false }
+        let range = NSRange(text.startIndex..., in: text)
+        return regex.firstMatch(in: text, range: range) != nil
+    }
+
+    static func jsonRPCResponse(from text: String, id: Int) -> [String: Any]? {
+        for line in text.split(whereSeparator: { $0 == "\n" || $0 == "\r" }) {
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, let data = trimmed.data(using: .utf8),
+                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+            if let responseID = (object["id"] as? NSNumber)?.intValue, responseID == id {
+                return object
+            }
+        }
+        return nil
+    }
+
+    static func jsonRPCResponse(fromFrames text: String, id: Int) -> [String: Any]? {
+        for frame in parseContentLengthFrames(text) {
+            guard let object = try? JSONSerialization.jsonObject(with: frame) as? [String: Any] else { continue }
+            if let responseID = (object["id"] as? NSNumber)?.intValue, responseID == id {
+                return object
+            }
+        }
+        return nil
+    }
+
+    static func jsonRPCErrorMessage(_ response: [String: Any]) -> String? {
+        guard let error = response["error"], !(error is NSNull) else { return nil }
+        if let object = error as? [String: Any], let message = object["message"] as? String {
+            return message
+        }
+        return String(describing: error)
+    }
+
+    static func parseContentLengthFrames(_ text: String) -> [Data] {
+        let data = Data(text.utf8)
+        let separator = Data("\r\n\r\n".utf8)
+        var frames: [Data] = []
+        var index = data.startIndex
+        while index < data.endIndex {
+            guard let headerEnd = data.range(of: separator, in: index..<data.endIndex) else { break }
+            let header = String(decoding: data[index..<headerEnd.lowerBound], as: UTF8.self)
+            var length: Int?
+            for line in header.split(separator: "\r\n") {
+                let parts = line.split(separator: ":", maxSplits: 1)
+                if parts.count == 2, parts[0].trimmingCharacters(in: .whitespaces).lowercased() == "content-length" {
+                    length = Int(parts[1].trimmingCharacters(in: .whitespaces))
+                }
+            }
+            guard let length, length >= 0 else { break }
+            let bodyStart = headerEnd.upperBound
+            guard let bodyEnd = data.index(bodyStart, offsetBy: length, limitedBy: data.endIndex) else { break }
+            frames.append(Data(data[bodyStart..<bodyEnd]))
+            index = bodyEnd
+        }
+        return frames
+    }
+
     static func stripANSI(_ text: String) -> String {
         guard let regex = try? NSRegularExpression(pattern: "\\u{001B}\\[[0-9;?]*[ -/]*[@-~]") else { return text }
         let range = NSRange(text.startIndex..., in: text)
@@ -205,7 +374,9 @@ enum ExecutableLocator {
         }
         let home = NSHomeDirectory()
         let dirs = ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.local/bin",
-                    "\(home)/.grok/bin", "/usr/bin", "/bin"]
+                    "\(home)/.grok/bin", "\(home)/.npm-global/bin", "\(home)/.bun/bin",
+                    "\(home)/.cargo/bin", "\(home)/.volta/bin", "\(home)/.amp/bin",
+                    "\(home)/.cursor/bin", "/usr/bin", "/bin"]
         for dir in dirs {
             for name in names {
                 let path = dir + "/" + name
@@ -270,6 +441,77 @@ enum ExecutableLocator {
             "\(home)/.grok/bin/grok",
             "/opt/homebrew/bin/grok",
             "/usr/local/bin/grok"
+        ])
+    }
+
+    private static func findLocalCLI(override: String?, env: String, names: [String], candidates: [String] = []) -> String? {
+        let fm = FileManager.default
+        if let override = AppConfig.cleanPath(override), fm.isExecutableFile(atPath: override) {
+            return override
+        }
+        if let envValue = ProcessInfo.processInfo.environment[env], fm.isExecutableFile(atPath: envValue) {
+            return envValue
+        }
+        return findExecutable(names: names, candidates: candidates)
+    }
+
+    static func findAntigravityCLI(override: String? = nil) -> String? {
+        let home = NSHomeDirectory()
+        return findLocalCLI(override: override, env: "GUEZ_ANTIGRAVITY_CLI", names: ["agy"], candidates: [
+            "\(home)/.local/bin/agy",
+            "\(home)/.antigravity/bin/agy",
+            "/opt/homebrew/bin/agy",
+            "/usr/local/bin/agy"
+        ])
+    }
+
+    static func findCodexCLI(override: String? = nil) -> String? {
+        let home = NSHomeDirectory()
+        return findLocalCLI(override: override, env: "GUEZ_CODEX_CLI", names: ["codex"], candidates: [
+            "\(home)/.local/bin/codex",
+            "\(home)/.npm-global/bin/codex",
+            "\(home)/.bun/bin/codex",
+            "/opt/homebrew/bin/codex",
+            "/usr/local/bin/codex"
+        ])
+    }
+
+    static func findCopilotCLI(override: String? = nil) -> String? {
+        let home = NSHomeDirectory()
+        return findLocalCLI(override: override, env: "GUEZ_COPILOT_CLI", names: ["copilot"], candidates: [
+            "\(home)/.local/bin/copilot",
+            "\(home)/.npm-global/bin/copilot",
+            "/opt/homebrew/bin/copilot",
+            "/usr/local/bin/copilot"
+        ])
+    }
+
+    static func findCursorCLI(override: String? = nil) -> String? {
+        let home = NSHomeDirectory()
+        return findLocalCLI(override: override, env: "GUEZ_CURSOR_CLI", names: ["cursor-agent"], candidates: [
+            "\(home)/.local/bin/cursor-agent",
+            "\(home)/.cursor/bin/cursor-agent",
+            "/opt/homebrew/bin/cursor-agent",
+            "/usr/local/bin/cursor-agent"
+        ])
+    }
+
+    static func findAmpCLI(override: String? = nil) -> String? {
+        let home = NSHomeDirectory()
+        return findLocalCLI(override: override, env: "GUEZ_AMP_CLI", names: ["amp"], candidates: [
+            "\(home)/.local/bin/amp",
+            "\(home)/.amp/bin/amp",
+            "/opt/homebrew/bin/amp",
+            "/usr/local/bin/amp"
+        ])
+    }
+
+    static func findKiroCLI(override: String? = nil) -> String? {
+        let home = NSHomeDirectory()
+        return findLocalCLI(override: override, env: "GUEZ_KIRO_CLI", names: ["kiro-cli"], candidates: [
+            "\(home)/.local/bin/kiro-cli",
+            "/opt/homebrew/bin/kiro-cli",
+            "/usr/local/bin/kiro-cli"
         ])
     }
 }

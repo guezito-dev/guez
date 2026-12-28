@@ -58,7 +58,12 @@ enum HTTPClient {
         try await send(url: url, method: "POST", headers: headers, body: body)
     }
 
-    private static func send(url: URL, method: String, headers: [String: String], body: Data?) async throws -> Data {
+    /// Performs a request and returns the raw status code, for callers that
+    /// need a specific message on 401 or 403 (OAuth sources).
+    static func request(url: URL,
+                        method: String = "GET",
+                        headers: [String: String] = [:],
+                        body: Data? = nil) async throws -> (data: Data, status: Int) {
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -77,10 +82,7 @@ enum HTTPClient {
             guard let http = response as? HTTPURLResponse else {
                 throw ProviderFailure.message(T("Réponse du service invalide. Réessayez plus tard.", "Invalid service response. Try again later."))
             }
-            guard (200..<300).contains(http.statusCode) else {
-                throw ProviderFailure.http(http.statusCode)
-            }
-            return data
+            return (data, http.statusCode)
         } catch let failure as ProviderFailure {
             throw failure
         } catch let urlError as URLError {
@@ -88,6 +90,14 @@ enum HTTPClient {
         } catch {
             throw ProviderFailure.message(T("Erreur réseau. Vérifiez votre connexion.", "Network error. Check your connection."))
         }
+    }
+
+    private static func send(url: URL, method: String, headers: [String: String], body: Data?) async throws -> Data {
+        let (data, status) = try await request(url: url, method: method, headers: headers, body: body)
+        guard (200..<300).contains(status) else {
+            throw ProviderFailure.http(status)
+        }
+        return data
     }
 }
 
@@ -675,6 +685,22 @@ enum ProviderFetcher {
                 reading = try await FireworksProvider.fetch(credentials: credentials)
             case .vercel:
                 reading = try await VercelProvider.fetch(credentials: credentials)
+            case .claudeCode:
+                reading = try await ClaudeCodeProvider.fetch(config: config)
+            case .codex:
+                reading = try await CodexProvider.fetch(config: config)
+            case .gemini:
+                reading = try await GeminiOAuthProvider.fetch()
+            case .antigravity:
+                reading = try await AntigravityProvider.fetch(config: config)
+            case .copilotCLI:
+                reading = try await CopilotCLIProvider.fetch(config: config)
+            case .cursorCLI:
+                reading = try await CursorCLIProvider.fetch(config: config)
+            case .amp:
+                reading = try await AmpProvider.fetch(config: config)
+            case .kiro:
+                reading = try await KiroProvider.fetch(config: config)
             }
             return .success(reading)
         } catch {

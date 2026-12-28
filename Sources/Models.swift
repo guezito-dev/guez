@@ -26,6 +26,15 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
     case together = "together"
     case fireworks = "fireworks"
     case vercel = "vercel"
+    // CLI and OAuth plans (second wave)
+    case claudeCode = "claude-code"
+    case codex = "codex"
+    case gemini = "gemini"
+    case antigravity = "antigravity"
+    case copilotCLI = "copilot-cli"
+    case cursorCLI = "cursor-cli"
+    case amp = "amp"
+    case kiro = "kiro"
 
     var id: String { rawValue }
 
@@ -50,6 +59,14 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         case .together: return "Together AI"
         case .fireworks: return "Fireworks AI"
         case .vercel: return "Vercel"
+        case .claudeCode: return "Claude Code"
+        case .codex: return "Codex"
+        case .gemini: return "Gemini"
+        case .antigravity: return "Antigravity"
+        case .copilotCLI: return "Copilot CLI"
+        case .cursorCLI: return "Cursor CLI"
+        case .amp: return "Amp"
+        case .kiro: return "Kiro"
         }
     }
 
@@ -75,6 +92,14 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         case .together: return "Together"
         case .fireworks: return "Fireworks"
         case .vercel: return "Vercel"
+        case .claudeCode: return "Claude Code"
+        case .codex: return "Codex"
+        case .gemini: return "Gemini"
+        case .antigravity: return "Antigravity"
+        case .copilotCLI: return "Copilot"
+        case .cursorCLI: return "Cursor CLI"
+        case .amp: return "Amp"
+        case .kiro: return "Kiro"
         }
     }
 
@@ -99,6 +124,14 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         case .together: return "TG"
         case .fireworks: return "FW"
         case .vercel: return "VC"
+        case .claudeCode: return "CC"
+        case .codex: return "CX"
+        case .gemini: return "GM"
+        case .antigravity: return "AG"
+        case .copilotCLI: return "CP"
+        case .cursorCLI: return "CR"
+        case .amp: return "AM"
+        case .kiro: return "KR"
         }
     }
 
@@ -123,6 +156,14 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         case .together: return T("Dépense organisation du mois", "Org spend this month")
         case .fireworks: return T("Dépense compte du mois", "Account spend this month")
         case .vercel: return T("Dépense équipe du mois", "Team spend this month")
+        case .claudeCode: return T("5 h · semaine (statusline ou OAuth)", "5 h · week (statusline or OAuth)")
+        case .codex: return T("5 h · semaine (CLI ou OAuth)", "5 h · week (CLI or OAuth)")
+        case .gemini: return T("Quota CLI Gemini (OAuth)", "Gemini CLI quota (OAuth)")
+        case .antigravity: return T("Quota agy (Gemini, Claude, GPT)", "agy quota (Gemini, Claude, GPT)")
+        case .copilotCLI: return T("Quota Copilot CLI", "Copilot CLI quota")
+        case .cursorCLI: return T("Limite mensuelle Cursor CLI", "Cursor CLI monthly limit")
+        case .amp: return T("Crédits Amp", "Amp credits")
+        case .kiro: return T("Crédits mensuels Kiro", "Kiro monthly credits")
         }
     }
 
@@ -147,6 +188,14 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         case .together: return "#F43F5E"
         case .fireworks: return "#FB923C"
         case .vercel: return "#A1A1AA"
+        case .claudeCode: return "#D97757"
+        case .codex: return "#10A37F"
+        case .gemini: return "#4285F4"
+        case .antigravity: return "#8B5CF6"
+        case .copilotCLI: return "#6E40C9"
+        case .cursorCLI: return "#9CA3AF"
+        case .amp: return "#F97316"
+        case .kiro: return "#7C3AED"
         }
     }
 }

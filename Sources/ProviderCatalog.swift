@@ -37,15 +37,37 @@ extension ProviderID {
 
     var isCLIProvider: Bool {
         switch self {
-        case .openCodeGo, .grokUltra: return true
+        case .openCodeGo, .grokUltra, .antigravity, .codex, .copilotCLI, .cursorCLI, .amp, .kiro:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Providers read from a local source (statusline file or OAuth file) without a CLI path or API key field.
+    var isLocalSourceProvider: Bool {
+        switch self {
+        case .claudeCode, .gemini: return true
         default: return false
         }
+    }
+
+    /// Short status shown in Accounts and onboarding.
+    func statusText(ready: Bool) -> String {
+        if isCLIProvider {
+            return ready ? T("Prêt", "Ready") : T("Non installé", "Not installed")
+        }
+        if isLocalSourceProvider {
+            return ready ? T("Source détectée", "Source detected") : T("Source à configurer", "Source needed")
+        }
+        return ready ? T("Clé enregistrée", "Key saved") : T("Clé à ajouter", "Key needed")
     }
 
     var category: ProviderCategory {
         switch self {
         case .openCodeGo, .routerPlus, .openRouter, .grokUltra,
-             .zai, .minimax, .synthetic, .elevenLabs:
+             .zai, .minimax, .synthetic, .elevenLabs,
+             .claudeCode, .codex, .gemini, .antigravity, .copilotCLI, .cursorCLI, .amp, .kiro:
             return .quota
         case .deepSeek, .moonshot, .stability, .deepgram:
             return .balance
@@ -76,6 +98,14 @@ extension ProviderID {
         case .together: return "person.2.fill"
         case .fireworks: return "sparkle"
         case .vercel: return "triangle.fill"
+        case .claudeCode: return "terminal.fill"
+        case .codex: return "terminal.fill"
+        case .gemini: return "sparkles"
+        case .antigravity: return "atom"
+        case .copilotCLI: return "chevron.left.forwardslash.chevron.right"
+        case .cursorCLI: return "cursorarrow.rays"
+        case .amp: return "bolt.fill"
+        case .kiro: return "moon.stars.fill"
         }
     }
 
@@ -100,12 +130,14 @@ extension ProviderID {
         case .together: return [.together]
         case .fireworks: return [.fireworks]
         case .vercel: return [.vercel]
+        case .claudeCode, .codex, .gemini, .antigravity, .copilotCLI, .cursorCLI, .amp, .kiro:
+            return []
         }
     }
 
     var keySpecs: [ProviderKeySpec] {
         switch self {
-        case .openCodeGo, .grokUltra:
+        case .openCodeGo, .grokUltra, .claudeCode, .codex, .gemini, .antigravity, .copilotCLI, .cursorCLI, .amp, .kiro:
             return []
         case .routerPlus:
             return [

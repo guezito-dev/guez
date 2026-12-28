@@ -20,6 +20,12 @@ final class UsageStore: ObservableObject {
     let credentials: CredentialsStore
     @Published private(set) var openCodeCLIPath: String?
     @Published private(set) var grokCLIPath: String?
+    @Published private(set) var antigravityCLIPath: String?
+    @Published private(set) var codexCLIPath: String?
+    @Published private(set) var copilotCLIPath: String?
+    @Published private(set) var cursorCLIPath: String?
+    @Published private(set) var ampCLIPath: String?
+    @Published private(set) var kiroCLIPath: String?
     let isDemo: Bool
 
     private var timer: Timer?
@@ -39,6 +45,12 @@ final class UsageStore: ObservableObject {
             credentials = CredentialsStore(demo: true)
             openCodeCLIPath = emptyDemo ? nil : "/opt/homebrew/bin/opencode-cli"
             grokCLIPath = emptyDemo ? nil : "/opt/homebrew/bin/grok"
+            antigravityCLIPath = nil
+            codexCLIPath = nil
+            copilotCLIPath = nil
+            cursorCLIPath = nil
+            ampCLIPath = nil
+            kiroCLIPath = nil
             lastRefreshFinished = emptyDemo ? nil : DemoData.updatedAt
             launchAtLogin = false
             menuBarSnapshot = MenuBarSnapshot(
@@ -62,6 +74,12 @@ final class UsageStore: ObservableObject {
         credentials = CredentialsStore()
         openCodeCLIPath = ExecutableLocator.findOpenCodeCLI(override: loadedConfig.openCodeCLIPath)
         grokCLIPath = ExecutableLocator.findGrokCLI(override: loadedConfig.grokCLIPath)
+        antigravityCLIPath = ExecutableLocator.findAntigravityCLI(override: loadedConfig.antigravityCLIPath)
+        codexCLIPath = ExecutableLocator.findCodexCLI(override: loadedConfig.codexCLIPath)
+        copilotCLIPath = ExecutableLocator.findCopilotCLI(override: loadedConfig.copilotCLIPath)
+        cursorCLIPath = ExecutableLocator.findCursorCLI(override: loadedConfig.cursorCLIPath)
+        ampCLIPath = ExecutableLocator.findAmpCLI(override: loadedConfig.ampCLIPath)
+        kiroCLIPath = ExecutableLocator.findKiroCLI(override: loadedConfig.kiroCLIPath)
         lastRefreshFinished = loadedCache.values.compactMap { $0.updatedAt }.max()
         launchAtLogin = SMAppService.mainApp.status == .enabled
         menuBarSnapshot = MenuBarSnapshot(
@@ -130,6 +148,24 @@ final class UsageStore: ObservableObject {
         }
         if old.grokCLIPath != finalConfig.grokCLIPath {
             grokCLIPath = ExecutableLocator.findGrokCLI(override: finalConfig.grokCLIPath)
+        }
+        if old.antigravityCLIPath != finalConfig.antigravityCLIPath {
+            antigravityCLIPath = ExecutableLocator.findAntigravityCLI(override: finalConfig.antigravityCLIPath)
+        }
+        if old.codexCLIPath != finalConfig.codexCLIPath {
+            codexCLIPath = ExecutableLocator.findCodexCLI(override: finalConfig.codexCLIPath)
+        }
+        if old.copilotCLIPath != finalConfig.copilotCLIPath {
+            copilotCLIPath = ExecutableLocator.findCopilotCLI(override: finalConfig.copilotCLIPath)
+        }
+        if old.cursorCLIPath != finalConfig.cursorCLIPath {
+            cursorCLIPath = ExecutableLocator.findCursorCLI(override: finalConfig.cursorCLIPath)
+        }
+        if old.ampCLIPath != finalConfig.ampCLIPath {
+            ampCLIPath = ExecutableLocator.findAmpCLI(override: finalConfig.ampCLIPath)
+        }
+        if old.kiroCLIPath != finalConfig.kiroCLIPath {
+            kiroCLIPath = ExecutableLocator.findKiroCLI(override: finalConfig.kiroCLIPath)
         }
 
         if old.refreshMinutes != finalConfig.refreshMinutes {
@@ -317,6 +353,15 @@ final class UsageStore: ObservableObject {
     func redetectCLIs() {
         openCodeCLIPath = ExecutableLocator.findOpenCodeCLI(override: config.openCodeCLIPath)
         grokCLIPath = ExecutableLocator.findGrokCLI(override: config.grokCLIPath)
+        antigravityCLIPath = ExecutableLocator.findAntigravityCLI(override: config.antigravityCLIPath)
+        codexCLIPath = ExecutableLocator.findCodexCLI(override: config.codexCLIPath)
+        copilotCLIPath = ExecutableLocator.findCopilotCLI(override: config.copilotCLIPath)
+        cursorCLIPath = ExecutableLocator.findCursorCLI(override: config.cursorCLIPath)
+        ampCLIPath = ExecutableLocator.findAmpCLI(override: config.ampCLIPath)
+        kiroCLIPath = ExecutableLocator.findKiroCLI(override: config.kiroCLIPath)
+        for id in [ProviderID.antigravity, .codex, .copilotCLI, .cursorCLI, .amp, .kiro] where isProviderReady(id) {
+            enableProvider(id)
+        }
         refreshAll()
     }
 
@@ -324,6 +369,14 @@ final class UsageStore: ObservableObject {
         switch id {
         case .openCodeGo: return openCodeCLIPath != nil
         case .grokUltra: return grokCLIPath != nil
+        case .antigravity: return antigravityCLIPath != nil
+        case .codex: return codexCLIPath != nil || (!isDemo && CodexProvider.hasLocalAuth())
+        case .copilotCLI: return copilotCLIPath != nil
+        case .cursorCLI: return cursorCLIPath != nil
+        case .amp: return ampCLIPath != nil
+        case .kiro: return kiroCLIPath != nil
+        case .claudeCode: return !isDemo && ClaudeCodeProvider.isReady(config: config)
+        case .gemini: return !isDemo && GeminiOAuthProvider.hasCredentials()
         default:
             return id.requiredKeys.contains { credentials.isAvailable($0) }
         }
@@ -374,6 +427,9 @@ final class UsageStore: ObservableObject {
     var needsSetup: Bool {
         if credentials.isConfigured { return false }
         if openCodeCLIPath != nil || grokCLIPath != nil { return false }
+        if antigravityCLIPath != nil || codexCLIPath != nil || copilotCLIPath != nil
+            || cursorCLIPath != nil || ampCLIPath != nil || kiroCLIPath != nil { return false }
+        if isProviderReady(.claudeCode) || isProviderReady(.gemini) { return false }
         return readings.values.allSatisfy { !$0.hasData }
     }
 

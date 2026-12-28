@@ -50,23 +50,23 @@ private func parsePercent(_ raw: String?) -> Double? {
     return Double(cleaned)
 }
 
-private func mostConstrainedMeter(_ meters: [Meter]) -> Meter {
+func mostConstrainedMeter(_ meters: [Meter]) -> Meter {
     let limited = meters.filter { $0.limited }
     let pool = limited.isEmpty ? meters : limited
     return pool.min(by: { $0.remainingPercent < $1.remainingPercent }) ?? meters[0]
 }
 
-private func quotaHeadline(_ meters: [Meter]) -> String {
+func quotaHeadline(_ meters: [Meter]) -> String {
     let limited = meters.filter { $0.limited }
     if limited.isEmpty { return T("Aucune limite atteinte", "No limit reached") }
     return T("Limité : ", "Limited: ") + limited.map { $0.label }.joined(separator: ", ")
 }
 
-private func quotaReading(provider: ProviderID,
-                          plan: String?,
-                          meters: [Meter],
-                          now: Date,
-                          notes: [String] = []) -> ProviderReading {
+func quotaReading(provider: ProviderID,
+                  plan: String?,
+                  meters: [Meter],
+                  now: Date,
+                  notes: [String] = []) -> ProviderReading {
     let primary = mostConstrainedMeter(meters)
     let isLimited = meters.contains { $0.limited }
     return ProviderReading(
@@ -105,11 +105,11 @@ private func spendReading(provider: ProviderID,
     )
 }
 
-private func balanceReading(provider: ProviderID,
-                            value: String,
-                            limited: Bool,
-                            now: Date,
-                            notes: [String] = []) -> ProviderReading {
+func balanceReading(provider: ProviderID,
+                    value: String,
+                    limited: Bool,
+                    now: Date,
+                    notes: [String] = []) -> ProviderReading {
     ProviderReading(
         provider: provider,
         updatedAt: now,

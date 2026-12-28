@@ -241,7 +241,7 @@ func drawHero(_ ctx: CGContext, size: CGSize) {
     drawText(ctx, "Your AI plans, at a glance.", font: font("Rubik-Medium", 44), color: cream,
              x: 96, top: 372, canvas: size)
     drawParagraph(ctx,
-                  "Remaining usage for 19 AI providers: plans, balances and API spend. Keys stay in the macOS Keychain.",
+                  "Remaining usage for 27 AI providers: plans, balances and API spend. Keys stay in the macOS Keychain.",
                   font: font("Rubik-Regular", 21), color: muted,
                   rect: topRect(96, 440, 600, 100, size), lineSpacing: 7)
 
