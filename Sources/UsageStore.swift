@@ -425,6 +425,7 @@ final class UsageStore: ObservableObject {
 
     /// First launch with no key or CLI detected: the popover shows a setup guide.
     var needsSetup: Bool {
+        if ProcessInfo.processInfo.environment["GUEZ_FORCE_ONBOARDING"] == "1" { return true }
         if credentials.isConfigured { return false }
         if openCodeCLIPath != nil || grokCLIPath != nil { return false }
         if antigravityCLIPath != nil || codexCLIPath != nil || copilotCLIPath != nil

@@ -131,7 +131,7 @@ Settings are also editable from the app. The default palette is "Néon rétro": 
 ## Command line
 
 ```sh
-# Run the built-in test suite (504 checks)
+# Run the built-in test suite (505 checks)
 ./dist/guez.app/Contents/MacOS/guez --self-test
 
 # Also exercise the real macOS Keychain with a temporary service

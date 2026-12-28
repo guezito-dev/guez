@@ -25,7 +25,7 @@ guez is a single-process macOS menu bar app written in Swift with AppKit, SwiftU
 | `Sources/Formatting.swift` | Percent, currency, token, date and cycle formatting. |
 | `Sources/Localization.swift` | French and English strings, system language resolution. |
 | `Sources/DemoData.swift` | Deterministic demo readings and config for snapshots and media. |
-| `Sources/SelfTest.swift` | Built-in test suite (504 checks). |
+| `Sources/SelfTest.swift` | Built-in test suite (505 checks). |
 
 ## Data flow
 
