@@ -729,7 +729,7 @@ private struct TestRow: View {
             if let result = store.testResults[provider] {
                 Text(result)
                     .font(.rubik(11, .regular))
-                    .foregroundStyle(result == T("Connexion OK", "Connection OK") ? GuezPalette.ok : GuezPalette.critical)
+                    .foregroundStyle((result == "Connexion OK" || result == "Connection OK") ? GuezPalette.ok : GuezPalette.critical)
                     .lineLimit(2)
                     .multilineTextAlignment(.trailing)
             }
@@ -849,7 +849,7 @@ private struct AccountsSettingsView: View {
                 }
                 RowDivider()
                 HStack(spacing: 12) {
-                    Button(T("Effacer les clés et commandes", "Clear keys and commands")) {
+                    Button(T("Effacer les clés et réglages", "Clear keys and settings")) {
                         credentials.clearAllSecrets()
                     }
                     .buttonStyle(.plain)
@@ -1097,8 +1097,8 @@ private struct GeneralSettingsView: View {
             Button(T("Annuler", "Cancel"), role: .cancel) { }
             Button(T("Réinitialiser", "Reset"), role: .destructive) { store.resetConfig() }
         } message: {
-            Text(T("Les forfaits, filtres, couleurs et options reviennent aux valeurs par défaut. Les clés et commandes enregistrées sont conservées.",
-                   "Plans, filters, colors and options return to defaults. Saved keys and commands are kept."))
+            Text(T("Les forfaits, filtres, couleurs et options reviennent aux valeurs par défaut. Les clés et réglages de comptes sont conservés.",
+                   "Plans, filters, colors and options return to defaults. Saved keys and account settings are kept."))
         }
     }
 

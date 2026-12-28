@@ -326,7 +326,7 @@ final class CredentialsStore: ObservableObject {
         environment = SecretEnvironment()
         isApplying = false
         saveSettings()
-        status = T("Clés et commandes effacées.", "Keys and commands cleared.")
+        status = T("Clés et réglages effacés.", "Keys and settings cleared.")
         changeToken += 1
     }
 
