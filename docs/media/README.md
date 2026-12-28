@@ -7,7 +7,7 @@ This folder contains the presentation video and its poster.
 
 The hero image and UI screenshots are in `docs/screenshots`.
 
-Visual direction: flat ink `#0B0B0B`, panels `#141414`, 1 px borders `#262626`, cream `#F4F2EA`, coral `#E2664B`, Unbounded and Rubik. Square corners, no gradients, no halos, no grid, no shadows, no generated images. Every capture comes from the real app in demo mode.
+Visual direction: flat ink `#0B0B0B`, panels `#141414`, 1 px borders `#262626`, cream `#F4F2EA`, coral `#E2664B`, Unbounded and Rubik. Square corners, no gradients, no halos, no grid, no shadows, no generated images. Every capture comes from the real app in demo mode. The hero and video mention 19 providers: plans, balances and API spend.
 
 ## How it was generated
 
@@ -27,6 +27,8 @@ $BIN --snapshot docs/screenshots --target settings --tab 2 --demo --secret-mode 
 $BIN --snapshot docs/screenshots --target settings --tab 2 --demo --secret-mode environment
 $BIN --snapshot docs/screenshots --target popover --demo --empty
 ```
+
+The settings snapshots are written as `settings-0.png` to `settings-3.png`; rename them to `settings-plans.png`, `settings-colors.png`, `settings-accounts.png` and `settings-general.png`, and keep the command, environment and onboarding captures as `settings-accounts-command.png`, `settings-accounts-env.png` and `onboarding.png`.
 
 2. Compose the hero image, poster and video with `Tools/make-media.swift`:
 

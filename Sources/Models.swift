@@ -3,10 +3,29 @@ import Foundation
 // MARK: - Providers
 
 enum ProviderID: String, Codable, CaseIterable, Identifiable {
+    // Original providers
     case openCodeGo = "opencode-go"
     case routerPlus = "routerplus"
     case openRouter = "openrouter"
     case grokUltra = "grok-ultra"
+    // Quota-based plans
+    case zai = "zai"
+    case minimax = "minimax"
+    case synthetic = "synthetic"
+    case elevenLabs = "elevenlabs"
+    // Account balances
+    case deepSeek = "deepseek"
+    case moonshot = "moonshot"
+    case stability = "stability"
+    case deepgram = "deepgram"
+    // API spend (admin / organization keys)
+    case anthropic = "anthropic"
+    case openAI = "openai"
+    case cursor = "cursor"
+    case githubCopilot = "github-copilot"
+    case together = "together"
+    case fireworks = "fireworks"
+    case vercel = "vercel"
 
     var id: String { rawValue }
 
@@ -16,6 +35,21 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         case .routerPlus: return "RouterPlus Pass"
         case .openRouter: return "OpenRouter"
         case .grokUltra: return "Grok Ultra"
+        case .zai: return "Z.ai GLM"
+        case .minimax: return "MiniMax"
+        case .synthetic: return "Synthetic"
+        case .elevenLabs: return "ElevenLabs"
+        case .deepSeek: return "DeepSeek"
+        case .moonshot: return "Moonshot Kimi"
+        case .stability: return "Stability AI"
+        case .deepgram: return "Deepgram"
+        case .anthropic: return "Anthropic Claude"
+        case .openAI: return "OpenAI"
+        case .cursor: return "Cursor"
+        case .githubCopilot: return "GitHub Copilot"
+        case .together: return "Together AI"
+        case .fireworks: return "Fireworks AI"
+        case .vercel: return "Vercel"
         }
     }
 
@@ -26,6 +60,21 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         case .routerPlus: return "RouterPlus"
         case .openRouter: return "OpenRouter"
         case .grokUltra: return "Grok Ultra"
+        case .zai: return "GLM"
+        case .minimax: return "MiniMax"
+        case .synthetic: return "Synthetic"
+        case .elevenLabs: return "ElevenLabs"
+        case .deepSeek: return "DeepSeek"
+        case .moonshot: return "Kimi"
+        case .stability: return "Stability"
+        case .deepgram: return "Deepgram"
+        case .anthropic: return "Claude"
+        case .openAI: return "OpenAI"
+        case .cursor: return "Cursor"
+        case .githubCopilot: return "Copilot"
+        case .together: return "Together"
+        case .fireworks: return "Fireworks"
+        case .vercel: return "Vercel"
         }
     }
 
@@ -35,6 +84,21 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         case .routerPlus: return "RP"
         case .openRouter: return "OR"
         case .grokUltra: return "GK"
+        case .zai: return "GLM"
+        case .minimax: return "MM"
+        case .synthetic: return "SY"
+        case .elevenLabs: return "EL"
+        case .deepSeek: return "DS"
+        case .moonshot: return "KM"
+        case .stability: return "ST"
+        case .deepgram: return "DG"
+        case .anthropic: return "CL"
+        case .openAI: return "OA"
+        case .cursor: return "CU"
+        case .githubCopilot: return "GH"
+        case .together: return "TG"
+        case .fireworks: return "FW"
+        case .vercel: return "VC"
         }
     }
 
@@ -44,6 +108,21 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         case .routerPlus: return T("Pass DeepSeek mensuel", "Monthly DeepSeek Pass")
         case .openRouter: return T("Plafonds de clé ou workspace", "Key or workspace limits")
         case .grokUltra: return T("Pool hebdomadaire Ultra", "Weekly Ultra pool")
+        case .zai: return T("5 h · semaine", "5 h · week")
+        case .minimax: return T("5 h · semaine", "5 h · week")
+        case .synthetic: return T("Semaine · 5 h", "Week · 5 h")
+        case .elevenLabs: return T("Crédits caractères", "Character credits")
+        case .deepSeek: return T("Solde du compte", "Account balance")
+        case .moonshot: return T("Solde du compte", "Account balance")
+        case .stability: return T("Crédits du compte", "Account credits")
+        case .deepgram: return T("Solde du projet", "Project balance")
+        case .anthropic: return T("Dépense mensuelle (clé admin)", "Monthly spend (admin key)")
+        case .openAI: return T("Dépense mensuelle (clé admin)", "Monthly spend (admin key)")
+        case .cursor: return T("Dépense équipe du mois", "Team spend this month")
+        case .githubCopilot: return T("Crédits IA du mois", "AI credits this month")
+        case .together: return T("Dépense organisation du mois", "Org spend this month")
+        case .fireworks: return T("Dépense compte du mois", "Account spend this month")
+        case .vercel: return T("Dépense équipe du mois", "Team spend this month")
         }
     }
 
@@ -53,6 +132,21 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         case .routerPlus: return "#6366F1"
         case .openRouter: return "#64748B"
         case .grokUltra: return "#F97316"
+        case .zai: return "#3B82F6"
+        case .minimax: return "#E11D48"
+        case .synthetic: return "#A855F7"
+        case .elevenLabs: return "#F59E0B"
+        case .deepSeek: return "#4D6BFE"
+        case .moonshot: return "#8B5CF6"
+        case .stability: return "#7C3AED"
+        case .deepgram: return "#13EF93"
+        case .anthropic: return "#D97757"
+        case .openAI: return "#10A37F"
+        case .cursor: return "#9CA3AF"
+        case .githubCopilot: return "#6E40C9"
+        case .together: return "#F43F5E"
+        case .fireworks: return "#FB923C"
+        case .vercel: return "#A1A1AA"
         }
     }
 }
@@ -88,6 +182,8 @@ struct ProviderReading: Codable, Equatable {
     var meters: [Meter]
     var notes: [String]
     var error: String?
+    /// Compact value shown in the popover for balance or spend providers.
+    var primaryValue: String? = nil
 
     static func failed(_ provider: ProviderID, error: String) -> ProviderReading {
         ProviderReading(
@@ -170,7 +266,7 @@ enum BarBuilder {
     static func segments(config: AppConfig, readings: [ProviderID: ProviderReading]) -> [BarSegment] {
         let enabled = config.providers.filter { $0.enabled }
         if enabled.isEmpty {
-            return [BarSegment(provider: nil, text: T("Forfaits", "Plans"), level: .unknown)]
+            return [BarSegment(provider: nil, text: T("Fournisseurs", "Providers"), level: .unknown)]
         }
         if readings.isEmpty {
             return [BarSegment(provider: nil, text: "…", level: .unknown)]
@@ -199,6 +295,12 @@ enum BarBuilder {
 
             knownCount += 1
 
+            if let value = reading.primaryValue, !value.isEmpty {
+                let level: HealthLevel = reading.limited ? .critical : .ok
+                result.append(BarSegment(provider: provider.id, text: value, level: level))
+                continue
+            }
+
             guard let remaining = reading.remainingPercent else {
                 if !config.filterEnabled {
                     result.append(BarSegment(provider: provider.id, text: "--", level: .unknown))
@@ -226,7 +328,7 @@ enum BarBuilder {
             if knownCount == 0 && errorCount == 0 {
                 return [BarSegment(provider: nil, text: "…", level: .unknown)]
             }
-            return [BarSegment(provider: nil, text: T("Forfaits", "Plans"), level: .unknown)]
+            return [BarSegment(provider: nil, text: T("Fournisseurs", "Providers"), level: .unknown)]
         }
 
         return result
@@ -265,7 +367,11 @@ enum BarBuilder {
                 continue
             }
             guard let remaining = reading.remainingPercent else {
-                lines.append(T("\(name) : sans plafond", "\(name): no limit"))
+                if let value = reading.primaryValue, !value.isEmpty {
+                    lines.append("\(name) : \(value) \(reading.primaryLabel)")
+                } else {
+                    lines.append(T("\(name) : sans plafond", "\(name): no limit"))
+                }
                 continue
             }
             let used = reading.usedPercent ?? max(0, min(100, 100 - remaining))
@@ -286,8 +392,16 @@ enum BarBuilder {
         var parts: [String] = []
         for provider in config.providers where provider.enabled {
             let name = provider.id.displayName
-            guard let reading = readings[provider.id], reading.hasData, let remaining = reading.remainingPercent else {
+            guard let reading = readings[provider.id], reading.hasData else {
                 parts.append(T("\(name) : donnée indisponible", "\(name): data unavailable"))
+                continue
+            }
+            guard let remaining = reading.remainingPercent else {
+                if let value = reading.primaryValue, !value.isEmpty {
+                    parts.append("\(name) : \(value) \(reading.primaryLabel)")
+                } else {
+                    parts.append(T("\(name) : sans plafond", "\(name): no limit"))
+                }
                 continue
             }
             if config.filterEnabled && remaining > Double(config.filterMaxRemaining) { continue }

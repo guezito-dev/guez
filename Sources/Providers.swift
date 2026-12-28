@@ -51,12 +51,26 @@ enum HTTPClient {
     }()
 
     static func getJSON(url: URL, headers: [String: String] = [:]) async throws -> Data {
+        try await send(url: url, method: "GET", headers: headers, body: nil)
+    }
+
+    static func postJSON(url: URL, headers: [String: String] = [:], body: Data) async throws -> Data {
+        try await send(url: url, method: "POST", headers: headers, body: body)
+    }
+
+    private static func send(url: URL, method: String, headers: [String: String], body: Data?) async throws -> Data {
         var request = URLRequest(url: url, timeoutInterval: 20)
-        request.httpMethod = "GET"
+        request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("guez/1.3", forHTTPHeaderField: "User-Agent")
         for (key, value) in headers {
             request.setValue(value, forHTTPHeaderField: key)
+        }
+        if let body {
+            request.httpBody = body
+            if request.value(forHTTPHeaderField: "Content-Type") == nil {
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            }
         }
         do {
             let (data, response) = try await session.data(for: request)
@@ -631,6 +645,36 @@ enum ProviderFetcher {
                 reading = try await OpenRouterProvider.fetch(credentials: credentials)
             case .grokUltra:
                 reading = try await GrokProvider.fetch(config: config)
+            case .zai:
+                reading = try await ZaiProvider.fetch(credentials: credentials)
+            case .minimax:
+                reading = try await MiniMaxProvider.fetch(credentials: credentials)
+            case .synthetic:
+                reading = try await SyntheticProvider.fetch(credentials: credentials)
+            case .elevenLabs:
+                reading = try await ElevenLabsProvider.fetch(credentials: credentials)
+            case .deepSeek:
+                reading = try await DeepSeekProvider.fetch(credentials: credentials)
+            case .moonshot:
+                reading = try await MoonshotProvider.fetch(credentials: credentials)
+            case .stability:
+                reading = try await StabilityProvider.fetch(credentials: credentials)
+            case .deepgram:
+                reading = try await DeepgramProvider.fetch(credentials: credentials)
+            case .anthropic:
+                reading = try await AnthropicProvider.fetch(credentials: credentials)
+            case .openAI:
+                reading = try await OpenAIProvider.fetch(credentials: credentials)
+            case .cursor:
+                reading = try await CursorProvider.fetch(credentials: credentials)
+            case .githubCopilot:
+                reading = try await GitHubCopilotProvider.fetch(credentials: credentials)
+            case .together:
+                reading = try await TogetherProvider.fetch(credentials: credentials)
+            case .fireworks:
+                reading = try await FireworksProvider.fetch(credentials: credentials)
+            case .vercel:
+                reading = try await VercelProvider.fetch(credentials: credentials)
             }
             return .success(reading)
         } catch {

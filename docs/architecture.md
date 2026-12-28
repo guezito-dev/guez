@@ -10,19 +10,21 @@ guez is a single-process macOS menu bar app written in Swift with AppKit, SwiftU
 | `Sources/Identity.swift` | App name, bundle id, support directory, Keychain service and status item autosave name. The `GUEZ_LAB` flag switches to the lab identity. |
 | `Sources/App.swift` | `AppDelegate`, status bar controller, hover panel, popover panel, settings window, snapshot rendering, diagnostic report. |
 | `Sources/UsageStore.swift` | Observable state: config, readings, refresh timer, wake refresh, provider tests, menu bar snapshot. |
-| `Sources/Providers.swift` | HTTP client and the four provider fetchers and parsers. |
+| `Sources/Providers.swift` | HTTP client and the original four provider fetchers and parsers. |
+| `Sources/ProviderCatalog.swift` | Provider categories, key requirements, key field specs and fallback symbols. |
+| `Sources/ExtraProviders.swift` | Fetchers and parsers for the 15 additional providers. |
 | `Sources/Models.swift` | Provider ids, readings, meters, health levels, bar builder, tooltip and accessibility labels. |
 | `Sources/Config.swift` | `AppConfig`, normalization, defaults, file paths, private file writes, secure removal. |
 | `Sources/SecretStore.swift` | Secret model, storage modes, Keychain store, in-memory store, external command runner, error redaction. |
 | `Sources/Credentials.swift` | `CredentialsStore`: Keychain, environment and command resolution, migration, cache, change notifications. |
 | `Sources/ProcessRunner.swift` | Child process runner with timeout, minimal environment, CLI locator. |
 | `Sources/PopoverView.swift` | Popover UI: header, provider blocks, onboarding, action bar. |
-| `Sources/SettingsView.swift` | Settings window: Plans, Colors, Accounts, General. |
+| `Sources/SettingsView.swift` | Settings window: Providers, Colors, Accounts, General. |
 | `Sources/Theme.swift` | Palette, fonts, shared SwiftUI components. |
 | `Sources/Formatting.swift` | Percent, currency, token, date and cycle formatting. |
 | `Sources/Localization.swift` | French and English strings, system language resolution. |
 | `Sources/DemoData.swift` | Deterministic demo readings and config for snapshots and media. |
-| `Sources/SelfTest.swift` | Built-in test suite (347 checks). |
+| `Sources/SelfTest.swift` | Built-in test suite (444 checks). |
 
 ## Data flow
 
@@ -31,7 +33,7 @@ guez is a single-process macOS menu bar app written in Swift with AppKit, SwiftU
    - Keychain mode returns the in-memory keys loaded from the Keychain.
    - Environment mode reads the configured variable names from the process environment.
    - Command mode runs the configured commands in a detached task and caches successful results in memory for 5 minutes.
-3. `ProviderFetcher.fetch` runs the enabled providers in parallel. OpenCode Go and Grok Ultra run local CLIs; RouterPlus and OpenRouter call HTTP endpoints.
+3. `ProviderFetcher.fetch` runs the enabled providers in parallel. OpenCode Go and Grok Ultra run local CLIs; the other providers call their HTTP endpoints with the key resolved for that provider.
 4. Readings are stored in `UsageStore.readings`, cached to `snapshot.json` (no secrets) and converted to a `MenuBarSnapshot` by `BarBuilder`.
 5. `StatusBarController` renders the snapshot as an attributed title. `PopoverView` and `SettingsView` observe the same store.
 
@@ -56,4 +58,4 @@ guez is a single-process macOS menu bar app written in Swift with AppKit, SwiftU
 
 ## Testing
 
-`--self-test` runs `SelfTest.run()` without starting the app run loop. It covers config normalization, provider parsing, bar building, formatting, localization, window placement, environment isolation, secret redaction, storage modes, migration and secure removal. The real Keychain test is opt-in with `GUEZ_TEST_KEYCHAIN=1` and uses a temporary service.
+`--self-test` runs `SelfTest.run()` without starting the app run loop. It covers config normalization, provider parsing for all 19 providers, bar building, formatting, localization, window placement, environment isolation, secret redaction, storage modes, migration and secure removal. The real Keychain test is opt-in with `GUEZ_TEST_KEYCHAIN=1` and uses a temporary service.

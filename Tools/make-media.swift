@@ -241,7 +241,7 @@ func drawHero(_ ctx: CGContext, size: CGSize) {
     drawText(ctx, "Your AI plans, at a glance.", font: font("Rubik-Medium", 44), color: cream,
              x: 96, top: 372, canvas: size)
     drawParagraph(ctx,
-                  "Remaining usage for RouterPlus, OpenCode Go, OpenRouter and Grok Ultra. Keys stay in the macOS Keychain.",
+                  "Remaining usage for 19 AI providers: plans, balances and API spend. Keys stay in the macOS Keychain.",
                   font: font("Rubik-Regular", 21), color: muted,
                   rect: topRect(96, 440, 600, 100, size), lineSpacing: 7)
 
@@ -312,7 +312,7 @@ func drawVideoFrame(_ ctx: CGContext, time: Double) {
                      alpha: a, centered: true)
         drawCenteredText(ctx, "Your AI plans, at a glance.", font: font("Rubik-Medium", 48), color: cream,
                          centerX: 960, top: 560 + slide, canvas: videoSize, alpha: a)
-        drawCenteredText(ctx, "Remaining usage for four providers, right in your menu bar.",
+        drawCenteredText(ctx, "Remaining usage for your AI plans, right in your menu bar.",
                          font: font("Rubik-Regular", 26), color: muted,
                          centerX: 960, top: 640 + slide, canvas: videoSize, alpha: a)
         let barRect = topRect(960 - 381, 760 + slide, 762, 66, videoSize)

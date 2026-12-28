@@ -2,7 +2,7 @@
 
 **Your AI plans, at a glance.**
 
-guez is a small macOS menu bar app that shows how much of your AI plans and API budgets is left. It supports RouterPlus Pass, OpenCode Go, OpenRouter and Grok Ultra, with a compact menu bar readout, a hover panel and a detailed popover.
+guez is a small macOS menu bar app that shows how much of your AI plans and API budgets is left. It supports 19 providers: plans and quotas, account balances and monthly API spend, with a compact menu bar readout, a hover panel and a detailed popover.
 
 ![guez](docs/screenshots/hero.png)
 
@@ -11,7 +11,8 @@ guez is a small macOS menu bar app that shows how much of your AI plans and API 
 - Menu bar at a glance: remaining or used percentages, color thresholds, compact mode on narrow screens.
 - Hover panel with every provider, reset time and remaining budget.
 - Popover with meters, reset times, errors and credit balance.
-- Four providers: RouterPlus Pass, OpenCode Go, OpenRouter and Grok Ultra.
+- 19 providers: RouterPlus Pass, OpenCode Go, OpenRouter, Grok Ultra, Z.ai GLM, MiniMax, Synthetic, ElevenLabs, DeepSeek, Moonshot Kimi, Stability AI, Deepgram, Anthropic Claude, OpenAI, Cursor, GitHub Copilot, Together AI, Fireworks AI and Vercel.
+- The four original plans stay enabled by default. Additional providers are disabled until you save a key for them, then enabled automatically.
 - Keys in the macOS Keychain by default. No plaintext credentials file.
 - Bring your own secret manager: environment variables or any command that prints a key to standard output (1Password, Bitwarden, pass, macOS Keychain CLI, and others).
 - Make it yours: provider order, badges, thresholds, colors, refresh interval, language (English or French) and CLI paths.
@@ -23,7 +24,7 @@ guez is a small macOS menu bar app that shows how much of your AI plans and API 
 | --- | --- |
 | ![Popover](docs/screenshots/popover.png) | ![Hover panel](docs/screenshots/hover.png) |
 
-| Accounts and key storage | Plans and badges |
+| Accounts and key storage | Providers and badges |
 | --- | --- |
 | ![Accounts](docs/screenshots/settings-accounts.png) | ![Plans](docs/screenshots/settings-plans.png) |
 
@@ -69,6 +70,21 @@ Environment variables and external commands remain available under **Advanced op
 | OpenCode Go | Local `opencode-cli api --standalone GET /api/experimental/usage/limits` | CLI login. guez does not store an OpenCode key. |
 | OpenRouter | `GET https://openrouter.ai/api/v1/key` | API key (`sk-or-v1-...`). |
 | Grok Ultra | Local `grok usage --json` | CLI login (`grok login`). guez does not store a Grok key. |
+| Z.ai GLM | `GET https://api.z.ai/api/monitor/usage/quota/limit` | GLM Coding Plan API key. 5 hour and weekly windows. |
+| MiniMax | `GET https://api.minimax.io/backend/account/token_plan/remains_percent` | M Plan or Token Plan API key. 5 hour and weekly windows. |
+| Synthetic | `GET https://api.synthetic.new/v2/quotas` | API key. Weekly and 5 hour windows. |
+| ElevenLabs | `GET https://api.elevenlabs.io/v1/user/subscription` | API key. Character credits and reset date. |
+| DeepSeek | `GET https://api.deepseek.com/user/balance` | API key. Account balance in USD or CNY. |
+| Moonshot Kimi | `GET https://api.moonshot.ai/v1/users/me/balance` | API key. Account balance in USD. |
+| Stability AI | `GET https://api.stability.ai/v1/user/balance` | API key. Account credits. |
+| Deepgram | `GET https://api.deepgram.com/v1/projects` then `/balances` | API key. Project balance in USD. |
+| Anthropic Claude | `GET https://api.anthropic.com/v1/organizations/cost_report` | Organization admin key (`sk-ant-admin01-...`), not a standard API key. Monthly spend. |
+| OpenAI | `GET https://api.openai.com/v1/organization/costs` | Organization admin key (`sk-admin-...`), not a standard API key. Monthly spend. |
+| Cursor | `POST https://api.cursor.com/teams/filtered-usage-events` | Team admin key. Monthly team spend. |
+| GitHub Copilot | `GET https://api.github.com/users/{login}/settings/billing/ai_credit/usage` | GitHub token with billing read permission. Monthly AI credits. |
+| Together AI | `GET https://api.together.ai/v1/org/billing/usage` | Organization-scoped API key, not a project key. Monthly spend. |
+| Fireworks AI | `GET https://api.fireworks.ai/v1/accounts` then `/billing/summary` | Account API key. Monthly spend. |
+| Vercel | `GET https://api.vercel.com/v1/billing/charges` | Vercel token with billing access for the team. Monthly spend. |
 
 CLI paths can be set in Settings > Accounts or with the `GUEZ_OPENCODE_CLI` and `GUEZ_GROK_CLI` environment variables. See [docs/providers.md](docs/providers.md) for details and troubleshooting.
 
@@ -76,8 +92,8 @@ CLI paths can be set in Settings > Accounts or with the `GUEZ_OPENCODE_CLI` and 
 
 guez never writes API keys to `config.json` or to the readings cache.
 
-- **macOS Keychain (default)**: generic passwords under service `dev.guez.guez`, accounts `routerPlusInference`, `routerPlusManagement` and `openRouter`. Items are not synchronizable with iCloud. The app that creates an item is trusted automatically; other apps need your approval to read it.
-- **Environment variables**: guez reads the variable names you configure. Defaults are `ROUTERPLUS_INFERENCE_KEY`, `ROUTERPLUS_MANAGEMENT_KEY` and `OPENROUTER_API_KEY`. For an app launched from Finder, set them with `launchctl setenv NAME value` and relaunch guez, or launch guez from a terminal. Environment variables are visible to processes running as the same user, so this mode is less isolated than the Keychain.
+- **macOS Keychain (default)**: one generic password per provider key under service `dev.guez.guez`, for example `routerPlusInference`, `routerPlusManagement`, `openRouter`, `anthropicAdmin`, `openAIAdmin`, `deepSeek`, `cursor` or `vercel`. Items are not synchronizable with iCloud. The app that creates an item is trusted automatically; other apps need your approval to read it.
+- **Environment variables**: guez reads the variable names you configure. Defaults are `ROUTERPLUS_INFERENCE_KEY`, `ROUTERPLUS_MANAGEMENT_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_ADMIN_KEY`, `OPENAI_ADMIN_KEY`, `DEEPSEEK_API_KEY`, `MOONSHOT_API_KEY`, `ZAI_API_KEY`, `MINIMAX_API_KEY`, `SYNTHETIC_API_KEY`, `ELEVENLABS_API_KEY`, `CURSOR_API_KEY`, `GITHUB_TOKEN`, `TOGETHER_API_KEY`, `FIREWORKS_API_KEY`, `STABILITY_API_KEY`, `DEEPGRAM_API_KEY` and `VERCEL_TOKEN`. For an app launched from Finder, set them with `launchctl setenv NAME value` and relaunch guez, or launch guez from a terminal. Environment variables are visible to processes running as the same user, so this mode is less isolated than the Keychain.
 - **External command**: any command that prints a key to standard output. Examples:
   - 1Password: `op read "op://Private/OpenRouter/credential"`
   - Bitwarden: `bw get password "OpenRouter"`
@@ -106,7 +122,7 @@ Settings are also editable from the app. The default palette is "Néon rétro": 
 ## Command line
 
 ```sh
-# Run the built-in test suite (347 checks)
+# Run the built-in test suite (444 checks)
 ./dist/guez.app/Contents/MacOS/guez --self-test
 
 # Also exercise the real macOS Keychain with a temporary service
@@ -125,7 +141,7 @@ GUEZ_TEST_KEYCHAIN=1 ./dist/guez.app/Contents/MacOS/guez --self-test
 ./dist/guez.app/Contents/MacOS/guez --login-item status
 ```
 
-Snapshot targets: `bar`, `compact`, `hover`, `popover`, `settings` (tabs: 0 Plans, 1 Colors, 2 Accounts, 3 General). Demo mode never reads real keys, never writes user files and never makes network requests.
+Snapshot targets: `bar`, `compact`, `hover`, `popover`, `settings` (tabs: 0 Providers, 1 Colors, 2 Accounts, 3 General). Demo mode never reads real keys, never writes user files and never makes network requests.
 
 ## Development
 

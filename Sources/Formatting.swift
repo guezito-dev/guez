@@ -61,6 +61,28 @@ enum Formatting {
         return "$" + text
     }
 
+    /// Plain decimal number with locale formatting.
+    static func decimal(_ value: Double, digits: Int = 2) -> String {
+        let formatter = NumberFormatter()
+        formatter.locale = currentLocale
+        formatter.numberStyle = .decimal
+        formatter.minimumFractionDigits = digits
+        formatter.maximumFractionDigits = digits
+        formatter.usesGroupingSeparator = true
+        let number = NSNumber(value: value.isFinite ? value : 0)
+        return formatter.string(from: number) ?? String(format: "%.\(digits)f", value)
+    }
+
+    /// Currency format for USD, CNY and other ISO codes.
+    static func currency(_ value: Double, code: String, digits: Int = 2) -> String {
+        let upper = code.uppercased()
+        switch upper {
+        case "USD", "": return usd(value, digits: digits)
+        case "CNY": return "¥" + decimal(value, digits: digits)
+        default: return "\(upper) " + decimal(value, digits: digits)
+        }
+    }
+
     // MARK: Dates
 
     static func parseISO(_ raw: String?) -> Date? {
@@ -84,6 +106,34 @@ enum Formatting {
         formatter.timeZone = utcTimeZone
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.string(from: date)
+    }
+
+    static func isoDateTimeString(_ date: Date) -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        formatter.timeZone = utcTimeZone
+        return formatter.string(from: date)
+    }
+
+    /// Billing month key in UTC: "2026-12".
+    static func monthKeyUTC(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = utcTimeZone
+        formatter.dateFormat = "yyyy-MM"
+        return formatter.string(from: date)
+    }
+
+    static func startOfMonthUTC(_ date: Date) -> Date {
+        let calendar = utcCalendar
+        let comps = calendar.dateComponents([.year, .month], from: date)
+        return calendar.date(from: DateComponents(year: comps.year, month: comps.month, day: 1)) ?? date
+    }
+
+    static func startOfNextMonthUTC(_ date: Date) -> Date {
+        let calendar = utcCalendar
+        let start = startOfMonthUTC(date)
+        return calendar.date(byAdding: .month, value: 1, to: start) ?? start
     }
 
     static func resetAbsolute(_ date: Date, relativeTo now: Date = Date()) -> String {

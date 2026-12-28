@@ -9,7 +9,7 @@ final class CredentialsStore: ObservableObject {
         didSet {
             guard credentials != oldValue, !isApplying else { return }
             if !isDemo && storageMode == .keychain {
-                saveKeychain()
+                saveKeychain(changedFrom: oldValue)
             }
             changeToken += 1
         }
@@ -109,25 +109,11 @@ final class CredentialsStore: ObservableObject {
     func isAvailable(_ key: SecretKey) -> Bool {
         switch storageMode {
         case .keychain:
-            switch key {
-            case .routerPlusInference: return !credentials.routerPlusInferenceKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            case .routerPlusManagement: return !credentials.routerPlusManagementKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            case .openRouter: return !credentials.openRouterKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            }
+            return !credentials.value(for: key).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .command:
-            switch key {
-            case .routerPlusInference: return !commands.routerPlusInference.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            case .routerPlusManagement: return !commands.routerPlusManagement.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            case .openRouter: return !commands.openRouter.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            }
+            return !commands.value(for: key).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .environment:
-            let names = environment.trimmed()
-            let name: String
-            switch key {
-            case .routerPlusInference: name = names.routerPlusInference
-            case .routerPlusManagement: name = names.routerPlusManagement
-            case .openRouter: name = names.openRouter
-            }
+            let name = environment.trimmed().name(for: key)
             guard !name.isEmpty, let value = environmentProvider()[name] else { return false }
             return !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
@@ -138,9 +124,9 @@ final class CredentialsStore: ObservableObject {
     private func loadFromKeychain() {
         var loaded = Credentials()
         do {
-            loaded.openRouterKey = try store.read(.openRouter) ?? ""
-            loaded.routerPlusInferenceKey = try store.read(.routerPlusInference) ?? ""
-            loaded.routerPlusManagementKey = try store.read(.routerPlusManagement) ?? ""
+            for key in SecretKey.allCases {
+                loaded.set(try store.read(key) ?? "", for: key)
+            }
             isApplying = true
             credentials = loaded
             isApplying = false
@@ -150,11 +136,11 @@ final class CredentialsStore: ObservableObject {
         }
     }
 
-    private func saveKeychain() {
+    private func saveKeychain(changedFrom old: Credentials) {
         do {
-            try writeOrDelete(credentials.openRouterKey, for: .openRouter)
-            try writeOrDelete(credentials.routerPlusInferenceKey, for: .routerPlusInference)
-            try writeOrDelete(credentials.routerPlusManagementKey, for: .routerPlusManagement)
+            for key in SecretKey.allCases where old.value(for: key) != credentials.value(for: key) {
+                try writeOrDelete(credentials.value(for: key), for: key)
+            }
             storageWarning = nil
         } catch {
             storageWarning = error.localizedDescription
@@ -222,9 +208,10 @@ final class CredentialsStore: ObservableObject {
             // Never delete an existing Keychain key when the legacy file
             // has an empty field: only non-empty values are written.
             let clean = decoded.trimmed()
-            if !clean.openRouterKey.isEmpty { try store.write(clean.openRouterKey, for: .openRouter) }
-            if !clean.routerPlusInferenceKey.isEmpty { try store.write(clean.routerPlusInferenceKey, for: .routerPlusInference) }
-            if !clean.routerPlusManagementKey.isEmpty { try store.write(clean.routerPlusManagementKey, for: .routerPlusManagement) }
+            for key in SecretKey.allCases {
+                let value = clean.value(for: key)
+                if !value.isEmpty { try store.write(value, for: key) }
+            }
             AppPaths.secureRemove(at: url)
             isApplying = true
             credentials = clean
@@ -258,11 +245,10 @@ final class CredentialsStore: ObservableObject {
             guard !name.isEmpty, let raw = env[name] else { return "" }
             return raw.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        let resolved = Credentials(
-            routerPlusInferenceKey: value(names.routerPlusInference),
-            routerPlusManagementKey: value(names.routerPlusManagement),
-            openRouterKey: value(names.openRouter)
-        )
+        var resolved = Credentials()
+        for key in SecretKey.allCases {
+            resolved.set(value(names.name(for: key)), for: key)
+        }
         isApplying = true
         credentials = resolved
         isApplying = false
@@ -304,9 +290,13 @@ final class CredentialsStore: ObservableObject {
                 }
             }
 
-            resolveOne(cmds.openRouter, T("OpenRouter", "OpenRouter")) { resolved.openRouterKey = $0 }
-            resolveOne(cmds.routerPlusInference, T("RouterPlus (inférence)", "RouterPlus (inference)")) { resolved.routerPlusInferenceKey = $0 }
-            resolveOne(cmds.routerPlusManagement, "RouterPlus (management)") { resolved.routerPlusManagementKey = $0 }
+            for key in SecretKey.allCases {
+                let command = cmds.value(for: key)
+                guard !command.isEmpty else { continue }
+                resolveOne(command, key.label) { value in
+                    resolved.set(value, for: key)
+                }
+            }
             return (resolved, failures)
         }.value
 

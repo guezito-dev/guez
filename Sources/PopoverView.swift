@@ -97,7 +97,7 @@ struct PopoverView: View {
 
     private var emptyState: some View {
         VStack(spacing: 12) {
-            Text(T("Aucun forfait activé", "No plan enabled"))
+            Text(T("Aucun fournisseur activé", "No provider enabled"))
                 .font(.rubik(13, .semibold))
                 .foregroundStyle(GuezPalette.cream)
             PopoverActionButton(title: T("Réglages", "Settings"), systemImage: "slider.horizontal.3", action: actions.openSettings)
@@ -109,13 +109,13 @@ struct PopoverView: View {
     }
 
     private var onboardingRows: [(provider: ProviderID, status: String, ready: Bool)] {
-        ProviderID.allCases.map { id in
+        let ids = ProviderID.allCases.filter { $0.isOriginal || store.isProviderReady($0) }
+        return ids.map { id in
             let ready = store.isProviderReady(id)
             let status: String
-            switch id {
-            case .openCodeGo, .grokUltra:
+            if id.isCLIProvider {
                 status = ready ? T("Prêt", "Ready") : T("Non installé", "Not installed")
-            case .routerPlus, .openRouter:
+            } else {
                 status = ready ? T("Clé enregistrée", "Key saved") : T("Clé à ajouter", "Key needed")
             }
             return (id, status, ready)
@@ -155,6 +155,11 @@ struct PopoverView: View {
             }
             .background(GuezPalette.surface)
             .overlay(Rectangle().strokeBorder(GuezPalette.border, lineWidth: 1))
+            Text(T("D'autres fournisseurs sont disponibles dans Comptes.",
+                   "More providers are available in Accounts."))
+                .font(.rubik(10.5, .regular))
+                .foregroundStyle(GuezPalette.faint)
+                .multilineTextAlignment(.center)
             PopoverActionButton(title: T("Configurer", "Set up"), systemImage: "key.fill", action: actions.openAccounts)
                 .frame(width: 180)
                 .overlay(Rectangle().strokeBorder(GuezPalette.border, lineWidth: 1))
@@ -243,12 +248,16 @@ private struct ProviderBlock: View {
 
     private var primaryValue: String {
         guard hasData else { return "?" }
+        if let value = reading?.primaryValue, !value.isEmpty { return value }
         guard let shown = shownPercent else { return "--" }
         return "\(Formatting.roundedInt(shown))%"
     }
 
     private var primaryCaption: String {
         guard hasData else { return T("indisponible", "unavailable") }
+        if let value = reading?.primaryValue, !value.isEmpty {
+            return reading?.primaryLabel ?? ""
+        }
         guard shownPercent != nil else { return T("sans plafond", "no limit") }
         return config.displayMode == .remaining ? T("restant", "remaining") : T("utilisé", "used")
     }
@@ -279,7 +288,7 @@ private struct ProviderBlock: View {
             return plan.replacingOccurrences(of: "Key limit", with: "key")
         case .openCodeGo:
             return nil
-        case .grokUltra:
+        default:
             if let plan = reading.plan, !plan.isEmpty, !provider.id.displayName.localizedCaseInsensitiveContains(plan) {
                 return plan
             }
@@ -297,9 +306,9 @@ private struct ProviderBlock: View {
         return reading.meters.first
     }
 
-    /// Other OpenCode Go windows, on one discreet line.
+    /// Other quota windows, on one discreet line.
     private var otherWindows: [(label: String, value: String)] {
-        guard provider.id == .openCodeGo, let reading, reading.hasData, reading.meters.count > 1 else { return [] }
+        guard provider.id != .openRouter, let reading, reading.hasData, reading.meters.count > 1 else { return [] }
         let primary = primaryMeter
         return reading.meters.compactMap { meter in
             if let primary, meter.id == primary.id { return nil }
@@ -310,8 +319,8 @@ private struct ProviderBlock: View {
 
     private func shortWindowLabel(_ meter: Meter) -> String {
         switch meter.id {
-        case "rolling": return "5 h"
-        case "weekly": return T("sem.", "wk")
+        case "rolling", "5h": return "5 h"
+        case "weekly", "week": return T("sem.", "wk")
         case "monthly": return T("mois", "mo")
         default: return meter.label.lowercased()
         }
@@ -325,6 +334,12 @@ private struct ProviderBlock: View {
         }
         if provider.id == .grokUltra {
             return ""
+        }
+        if provider.id.category == .quota && reading.meters.count > 1 {
+            return primaryMeter?.label ?? ""
+        }
+        if let value = reading.primaryValue, !value.isEmpty {
+            return reading.notes.first ?? ""
         }
         if let headline = reading.headline, !headline.isEmpty {
             if L10n.shared.language == .fr {
@@ -342,7 +357,7 @@ private struct ProviderBlock: View {
     }
 
     private var showLimitedTag: Bool {
-        guard provider.id == .openCodeGo, let reading, reading.hasData else { return false }
+        guard let reading, reading.hasData else { return false }
         return reading.limited
     }
 
@@ -397,7 +412,9 @@ private struct ProviderBlock: View {
                 }
             }
 
-            progressBar
+            if showsProgressBar {
+                progressBar
+            }
 
             if !otherWindows.isEmpty {
                 HStack(spacing: 12) {
@@ -420,6 +437,11 @@ private struct ProviderBlock: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
+    }
+
+    private var showsProgressBar: Bool {
+        guard let reading, reading.hasData else { return false }
+        return reading.remainingPercent != nil || !reading.meters.isEmpty
     }
 
     private var progressBar: some View {

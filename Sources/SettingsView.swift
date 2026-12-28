@@ -12,7 +12,7 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .providers: return T("Forfaits", "Plans")
+        case .providers: return T("Fournisseurs", "Providers")
         case .colors: return T("Couleurs", "Colors")
         case .accounts: return T("Comptes", "Accounts")
         case .general: return T("Général", "General")
@@ -302,7 +302,7 @@ private struct ProvidersSettingsView: View {
                     .padding(14)
             }
 
-            GuezSection(title: T("Forfaits affichés", "Displayed plans")) {
+            GuezSection(title: T("Fournisseurs affichés", "Displayed providers")) {
                 VStack(spacing: 0) {
                     ForEach(Array(store.config.providers.enumerated()), id: \.element.id) { index, provider in
                         ProviderConfigRow(
@@ -347,7 +347,7 @@ private struct ProvidersSettingsView: View {
             }
 
             GuezSection(title: T("Filtre de la barre", "Bar filter")) {
-                SettingsRow(title: T("N'afficher que les forfaits sous un seuil", "Show only plans below a threshold")) {
+                SettingsRow(title: T("N'afficher que les fournisseurs sous un seuil", "Show only providers below a threshold")) {
                     ToggleSwitch(isOn: $store.config.filterEnabled)
                 }
                 RowDivider()
@@ -372,7 +372,7 @@ private struct ProvidersSettingsView: View {
                 .disabled(!store.config.filterEnabled)
                 .opacity(store.config.filterEnabled ? 1 : 0.45)
                 RowDivider()
-                SettingsRow(title: T("Afficher les forfaits en erreur avec ?", "Show failed plans with ?")) {
+                SettingsRow(title: T("Afficher les fournisseurs en erreur avec ?", "Show failed providers with ?")) {
                     ToggleSwitch(isOn: $store.config.showErrorInBar)
                 }
             }
@@ -625,7 +625,7 @@ private struct ColorsSettingsView: View {
                     )
                 }
                 RowDivider()
-                SettingsRow(title: T("Forfait sain", "Healthy plan")) {
+                SettingsRow(title: T("Fournisseur sain", "Healthy provider")) {
                     HStack(spacing: 8) {
                         Text(store.config.okColorHex)
                             .font(.rubik(11, .regular))
@@ -635,7 +635,7 @@ private struct ColorsSettingsView: View {
                     }
                 }
                 RowDivider()
-                SettingsRow(title: T("Forfait en alerte", "Warning plan")) {
+                SettingsRow(title: T("Fournisseur en alerte", "Warning provider")) {
                     HStack(spacing: 8) {
                         Text(store.config.warningColorHex)
                             .font(.rubik(11, .regular))
@@ -645,7 +645,7 @@ private struct ColorsSettingsView: View {
                     }
                 }
                 RowDivider()
-                SettingsRow(title: T("Forfait critique", "Critical plan")) {
+                SettingsRow(title: T("Fournisseur critique", "Critical provider")) {
                     HStack(spacing: 8) {
                         Text(store.config.criticalColorHex)
                             .font(.rubik(11, .regular))
@@ -689,30 +689,31 @@ private struct ProviderStatusRow: View {
     @ObservedObject private var l10n = L10n.shared
 
     private var statusText: String {
-        switch provider {
-        case .openCodeGo, .grokUltra:
+        if provider.isCLIProvider {
             return ready ? T("Prêt", "Ready") : T("Non installé", "Not installed")
-        case .routerPlus, .openRouter:
-            return ready ? T("Clé enregistrée", "Key saved") : T("Clé à ajouter", "Key needed")
         }
+        return ready ? T("Clé enregistrée", "Key saved") : T("Clé à ajouter", "Key needed")
     }
 
     var body: some View {
-        HStack(spacing: 9) {
-            ProviderIcon(provider: provider, size: 15, color: ready ? GuezPalette.ok : GuezPalette.faint)
+        HStack(spacing: 7) {
+            ProviderIcon(provider: provider, size: 14, color: ready ? GuezPalette.ok : GuezPalette.faint)
             Text(provider.displayName)
-                .font(.rubik(12, .medium))
+                .font(.rubik(11.5, .medium))
                 .foregroundStyle(GuezPalette.cream)
-            Spacer(minLength: 8)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+            Spacer(minLength: 4)
             Text(statusText)
-                .font(.rubik(11, .regular))
+                .font(.rubik(10.5, .regular))
                 .foregroundStyle(ready ? GuezPalette.ok : GuezPalette.muted)
+                .lineLimit(1)
             Image(systemName: ready ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(ready ? GuezPalette.ok : GuezPalette.faint)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
     }
 }
 
@@ -797,6 +798,174 @@ private struct TestRow: View {
     }
 }
 
+private struct ProviderAccountSection: View {
+    let provider: ProviderID
+    @ObservedObject var store: UsageStore
+    @ObservedObject var credentials: CredentialsStore
+    @ObservedObject private var l10n = L10n.shared
+
+    private var cliPath: String? {
+        switch provider {
+        case .openCodeGo: return store.openCodeCLIPath
+        case .grokUltra: return store.grokCLIPath
+        default: return nil
+        }
+    }
+
+    private var hasOverride: Bool {
+        switch provider {
+        case .openCodeGo: return store.config.openCodeCLIPath != nil
+        case .grokUltra: return store.config.grokCLIPath != nil
+        default: return false
+        }
+    }
+
+    private func pickExecutable() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.showsHiddenFiles = true
+        panel.title = T("Choisir le fichier", "Choose file")
+        if panel.runModal() == .OK, let url = panel.url {
+            switch provider {
+            case .openCodeGo: store.config.openCodeCLIPath = url.path
+            case .grokUltra: store.config.grokCLIPath = url.path
+            default: break
+            }
+        }
+    }
+
+    private func resetPath() {
+        switch provider {
+        case .openCodeGo: store.config.openCodeCLIPath = nil
+        case .grokUltra: store.config.grokCLIPath = nil
+        default: break
+        }
+    }
+
+    private func keyBinding(_ key: SecretKey) -> Binding<String> {
+        Binding(
+            get: { credentials.credentials.value(for: key) },
+            set: { newValue in
+                credentials.credentials.set(newValue, for: key)
+                if !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    store.enableProvider(key.provider)
+                }
+            }
+        )
+    }
+
+    private func environmentBinding(_ key: SecretKey) -> Binding<String> {
+        Binding(
+            get: { credentials.environment.name(for: key) },
+            set: { newValue in
+                credentials.environment.setName(newValue, for: key)
+                if !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    store.enableProvider(key.provider)
+                }
+            }
+        )
+    }
+
+    private func commandBinding(_ key: SecretKey) -> Binding<String> {
+        Binding(
+            get: { credentials.commands.value(for: key) },
+            set: { newValue in
+                credentials.commands.set(newValue, for: key)
+                if !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    store.enableProvider(key.provider)
+                }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private func keyField(_ spec: ProviderKeySpec) -> some View {
+        switch credentials.storageMode {
+        case .keychain:
+            LabeledFieldRow(
+                label: spec.label,
+                placeholder: spec.placeholder,
+                text: keyBinding(spec.key),
+                hint: spec.hint,
+                linkTitle: spec.linkTitle,
+                linkURL: spec.linkURL
+            )
+        case .environment:
+            LabeledFieldRow(
+                secure: false,
+                label: T("Variable : \(spec.label)", "\(spec.label) variable"),
+                placeholder: spec.key.defaultEnvironmentName,
+                text: environmentBinding(spec.key)
+            )
+        case .command:
+            LabeledFieldRow(
+                secure: false,
+                label: T("Commande : \(spec.label)", "\(spec.label) command"),
+                placeholder: spec.commandPlaceholder,
+                text: commandBinding(spec.key)
+            )
+        }
+    }
+
+    var body: some View {
+        GuezSection(title: provider.displayName) {
+            if provider.isCLIProvider {
+                CLIPathRow(
+                    title: provider.displayName,
+                    path: cliPath,
+                    hasOverride: hasOverride,
+                    onPick: pickExecutable,
+                    onReset: resetPath,
+                    onRedetect: { store.redetectCLIs() }
+                )
+                RowDivider()
+                TestRow(provider: provider, store: store)
+            } else {
+                if provider == .routerPlus {
+                    SettingsRow(title: T("Formule", "Plan")) {
+                        Picker("", selection: $store.config.routerPlusPlan) {
+                            ForEach(RouterPlusPlan.allCases) { plan in
+                                Text(plan.settingsLabel).tag(plan)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(width: 180)
+                    }
+                    RowDivider()
+                    SettingsRow(title: T("Début du cycle", "Cycle start day")) {
+                        HStack(spacing: 10) {
+                            Slider(
+                                value: Binding(
+                                    get: { Double(store.config.routerPlusCycleDay) },
+                                    set: { store.config.routerPlusCycleDay = Int($0) }
+                                ),
+                                in: 1...28,
+                                step: 1
+                            )
+                            .frame(width: 180)
+                            .tint(GuezPalette.coral)
+                            Text(T("le \(Formatting.ordinalDay(store.config.routerPlusCycleDay))",
+                                   "the \(Formatting.ordinalDay(store.config.routerPlusCycleDay))"))
+                                .font(.rubik(12, .semibold))
+                                .foregroundStyle(GuezPalette.cream)
+                                .frame(width: 64, alignment: .trailing)
+                        }
+                    }
+                    RowDivider()
+                }
+                ForEach(Array(provider.keySpecs.enumerated()), id: \.element.key) { index, spec in
+                    if index > 0 { RowDivider() }
+                    keyField(spec)
+                }
+                RowDivider()
+                TestRow(provider: provider, store: store)
+            }
+        }
+    }
+}
+
 private final class AccountsUIState: ObservableObject {
     @Published var showAdvanced = false
     @Published var showClearConfirm = false
@@ -826,34 +995,11 @@ private struct AccountsSettingsView: View {
     private var summaryTitle: String {
         if readyCount == ProviderID.allCases.count { return T("Tout est prêt", "All set") }
         if readyCount == 0 { return T("À configurer", "Set up needed") }
-        return T("\(readyCount) forfaits sur 4 prêts", "\(readyCount) of 4 plans ready")
+        return T("\(readyCount) fournisseurs sur \(ProviderID.allCases.count) prêts",
+                 "\(readyCount) of \(ProviderID.allCases.count) providers ready")
     }
 
     private var isTestingAny: Bool { !store.testingProviders.isEmpty }
-
-    private func pickExecutable(for provider: ProviderID) {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.showsHiddenFiles = true
-        panel.title = T("Choisir le fichier", "Choose file")
-        if panel.runModal() == .OK, let url = panel.url {
-            switch provider {
-            case .openCodeGo: store.config.openCodeCLIPath = url.path
-            case .grokUltra: store.config.grokCLIPath = url.path
-            default: break
-            }
-        }
-    }
-
-    private func resetPath(for provider: ProviderID) {
-        switch provider {
-        case .openCodeGo: store.config.openCodeCLIPath = nil
-        case .grokUltra: store.config.grokCLIPath = nil
-        default: break
-        }
-    }
 
     private var storageDescription: String {
         switch credentials.storageMode {
@@ -884,9 +1030,14 @@ private struct AccountsSettingsView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                ForEach(ProviderID.allCases) { id in
-                    RowDivider()
-                    ProviderStatusRow(provider: id, ready: store.isProviderReady(id))
+                RowDivider()
+                LazyVGrid(columns: [
+                    GridItem(.flexible(), spacing: 0),
+                    GridItem(.flexible(), spacing: 0)
+                ], spacing: 0) {
+                    ForEach(ProviderID.allCases) { id in
+                        ProviderStatusRow(provider: id, ready: store.isProviderReady(id))
+                    }
                 }
             }
 
@@ -1010,132 +1161,17 @@ private struct AccountsSettingsView: View {
                 }
             }
 
-            GuezSection(title: "OpenCode Go") {
-                CLIPathRow(
-                    title: "OpenCode Go",
-                    path: store.openCodeCLIPath,
-                    hasOverride: store.config.openCodeCLIPath != nil,
-                    onPick: { pickExecutable(for: .openCodeGo) },
-                    onReset: { resetPath(for: .openCodeGo) },
-                    onRedetect: { store.redetectCLIs() }
-                )
-                RowDivider()
-                TestRow(provider: .openCodeGo, store: store)
-            }
-
-            GuezSection(title: "Grok Ultra") {
-                CLIPathRow(
-                    title: "Grok Ultra",
-                    path: store.grokCLIPath,
-                    hasOverride: store.config.grokCLIPath != nil,
-                    onPick: { pickExecutable(for: .grokUltra) },
-                    onReset: { resetPath(for: .grokUltra) },
-                    onRedetect: { store.redetectCLIs() }
-                )
-                RowDivider()
-                TestRow(provider: .grokUltra, store: store)
-            }
-
-            GuezSection(title: "RouterPlus Pass") {
-                SettingsRow(title: T("Formule", "Plan")) {
-                    Picker("", selection: $store.config.routerPlusPlan) {
-                        ForEach(RouterPlusPlan.allCases) { plan in
-                            Text(plan.settingsLabel).tag(plan)
-                        }
-                    }
-                    .labelsHidden()
-                    .frame(width: 180)
-                }
-                RowDivider()
-                SettingsRow(title: T("Début du cycle", "Cycle start day")) {
-                    HStack(spacing: 10) {
-                        Slider(
-                            value: Binding(
-                                get: { Double(store.config.routerPlusCycleDay) },
-                                set: { store.config.routerPlusCycleDay = Int($0) }
-                            ),
-                            in: 1...28,
-                            step: 1
-                        )
-                        .frame(width: 180)
-                        .tint(GuezPalette.coral)
-                        Text(T("le \(Formatting.ordinalDay(store.config.routerPlusCycleDay))", "the \(Formatting.ordinalDay(store.config.routerPlusCycleDay))"))
-                            .font(.rubik(12, .semibold))
-                            .foregroundStyle(GuezPalette.cream)
-                            .frame(width: 64, alignment: .trailing)
+            ForEach(ProviderCategory.allCases, id: \.self) { category in
+                let providers = ProviderID.allCases.filter { $0.category == category }
+                if !providers.isEmpty {
+                    Text(category.title)
+                        .font(.rubik(11, .semibold))
+                        .foregroundStyle(GuezPalette.muted)
+                        .padding(.top, 4)
+                    ForEach(providers) { id in
+                        ProviderAccountSection(provider: id, store: store, credentials: credentials)
                     }
                 }
-                RowDivider()
-                switch credentials.storageMode {
-                case .keychain:
-                    LabeledFieldRow(
-                        label: T("Clé de gestion", "Management key"),
-                        placeholder: T("Collez votre clé", "Paste your key"),
-                        text: $credentials.credentials.routerPlusManagementKey,
-                        hint: T("Nécessaire pour lire l'usage du forfait.", "Required to read plan usage.")
-                    )
-                    RowDivider()
-                    LabeledFieldRow(
-                        label: T("Clé d'inférence", "Inference key"),
-                        placeholder: T("Collez votre clé", "Paste your key"),
-                        text: $credentials.credentials.routerPlusInferenceKey,
-                        hint: T("Optionnelle : affiche le solde de crédit.", "Optional: shows your credit balance.")
-                    )
-                case .environment:
-                    LabeledFieldRow(secure: false,
-                        label: T("Variable clé d'inférence", "Inference key variable"),
-                        placeholder: "ROUTERPLUS_INFERENCE_KEY",
-                        text: $credentials.environment.routerPlusInference
-                    )
-                    RowDivider()
-                    LabeledFieldRow(secure: false,
-                        label: T("Variable clé management", "Management key variable"),
-                        placeholder: "ROUTERPLUS_MANAGEMENT_KEY",
-                        text: $credentials.environment.routerPlusManagement
-                    )
-                case .command:
-                    LabeledFieldRow(secure: false,
-                        label: T("Commande clé d'inférence", "Inference key command"),
-                        placeholder: "op read \"op://Private/RouterPlus/inference\"",
-                        text: $credentials.commands.routerPlusInference
-                    )
-                    RowDivider()
-                    LabeledFieldRow(secure: false,
-                        label: T("Commande clé management", "Management key command"),
-                        placeholder: "op read \"op://Private/RouterPlus/management\"",
-                        text: $credentials.commands.routerPlusManagement
-                    )
-                }
-                RowDivider()
-                TestRow(provider: .routerPlus, store: store)
-            }
-
-            GuezSection(title: "OpenRouter") {
-                switch credentials.storageMode {
-                case .keychain:
-                    LabeledFieldRow(
-                        label: T("Clé API", "API key"),
-                        placeholder: T("Collez votre clé", "Paste your key"),
-                        text: $credentials.credentials.openRouterKey,
-                        hint: T("Gratuite sur openrouter.ai/keys", "Free at openrouter.ai/keys"),
-                        linkTitle: T("Ouvrir openrouter.ai/keys", "Open openrouter.ai/keys"),
-                        linkURL: URL(string: "https://openrouter.ai/keys")
-                    )
-                case .environment:
-                    LabeledFieldRow(secure: false,
-                        label: T("Variable clé OpenRouter", "OpenRouter key variable"),
-                        placeholder: "OPENROUTER_API_KEY",
-                        text: $credentials.environment.openRouter
-                    )
-                case .command:
-                    LabeledFieldRow(secure: false,
-                        label: T("Commande clé OpenRouter", "OpenRouter key command"),
-                        placeholder: "op read \"op://Private/OpenRouter/credential\"",
-                        text: $credentials.commands.openRouter
-                    )
-                }
-                RowDivider()
-                TestRow(provider: .openRouter, store: store)
             }
         }
         .alert(T("Effacer toutes les clés ?", "Clear all keys?"), isPresented: $ui.showClearConfirm) {
@@ -1251,7 +1287,7 @@ private struct GeneralSettingsView: View {
             Button(T("Annuler", "Cancel"), role: .cancel) { }
             Button(T("Réinitialiser", "Reset"), role: .destructive) { store.resetConfig() }
         } message: {
-            Text(T("Les forfaits, filtres, couleurs et options reviennent aux valeurs par défaut. Les clés et réglages de comptes sont conservés.",
+            Text(T("Les fournisseurs, filtres, couleurs et options reviennent aux valeurs par défaut. Les clés et réglages de comptes sont conservés.",
                    "Plans, filters, colors and options return to defaults. Saved keys and account settings are kept."))
         }
     }

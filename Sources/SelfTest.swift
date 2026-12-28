@@ -162,7 +162,7 @@ enum SelfTest {
 
         var noProviders = AppConfig.default
         noProviders.providers = noProviders.providers.map { var p = $0; p.enabled = false; return p }
-        c.equal(BarBuilder.segments(config: noProviders, readings: readings), [seg(nil, "Forfaits", .unknown)], "aucun forfait activé")
+        c.equal(BarBuilder.segments(config: noProviders, readings: readings), [seg(nil, "Fournisseurs", .unknown)], "aucun fournisseur activé")
         c.equal(BarBuilder.segments(config: config, readings: [:]), [seg(nil, "…", .unknown)], "aucune lecture")
 
         var reordered = AppConfig.default
@@ -186,7 +186,7 @@ enum SelfTest {
         messy.routerPlusCycleDay = 31
         messy.okColorHex = "bleu"
         let clean = messy.normalized()
-        c.equal(clean.providers.count, 4, "fournisseurs manquants rajoutés")
+        c.equal(clean.providers.count, ProviderID.allCases.count, "fournisseurs manquants rajoutés")
         c.equal(clean.providers.first?.id, .openRouter, "ordre existant conservé")
         c.equal(clean.providers.first?.badge, "OPEN", "sigle normalisé")
         c.equal(clean.warningThreshold, 10, "alerte bornée")
@@ -449,8 +449,12 @@ enum SelfTest {
         c.check(NSFont(name: "Rubik-Regular", size: 12) != nil, "police Rubik Regular enregistrée")
         c.check(NSFont(name: "Unbounded-SemiBold", size: 12) != nil, "police Unbounded SemiBold enregistrée")
         for id in ProviderID.allCases {
-            c.check(ProviderIconLoader.templateImage(for: id) != nil, "icône présente pour \(id.rawValue)")
-            c.check(ProviderIconLoader.tintedImage(for: id, color: GuezPalette.nsCoral, size: 15) != nil, "icône teintée pour \(id.rawValue)")
+            if id.isOriginal {
+                c.check(ProviderIconLoader.templateImage(for: id) != nil, "icône présente pour \(id.rawValue)")
+                c.check(ProviderIconLoader.tintedImage(for: id, color: GuezPalette.nsCoral, size: 15) != nil, "icône teintée pour \(id.rawValue)")
+            } else {
+                c.check(!id.symbolName.isEmpty, "symbole présent pour \(id.rawValue)")
+            }
         }
         c.equal(AppConfig.defaultOKColor, "#00E5C3", "turquoise néon sain guez")
         c.equal(AppConfig.defaultWarningColor, "#FFD60A", "jaune signal alerte guez")
@@ -887,6 +891,167 @@ enum SelfTest {
         c.equal(ProviderFailure.http(401).message, "Clé refusée. Vérifiez-la dans Comptes.", "erreur 401 : message clair")
         c.equal(ProviderFailure.http(429).message, "Trop de requêtes. Nouvel essai automatique.", "erreur 429 : message clair")
         c.equal(ProviderFailure.url(URLError(.notConnectedToInternet)).message, "Pas de connexion Internet.", "erreur réseau : message clair")
+
+        // MARK: Additional providers
+        c.equal(ProviderID.allCases.count, 19, "dix-neuf fournisseurs disponibles")
+        c.equal(ProviderID.anthropic.displayName, "Anthropic Claude", "nom Anthropic")
+        c.equal(ProviderID.anthropic.defaultBadge, "CL", "sigle Anthropic")
+        c.equal(ProviderID.anthropic.category, .spend, "Anthropic : dépense")
+        c.equal(ProviderID.zai.category, .quota, "Z.ai : quota")
+        c.equal(ProviderID.deepSeek.category, .balance, "DeepSeek : solde")
+        c.equal(ProviderID.anthropic.requiredKeys, [.anthropicAdmin], "Anthropic : clé admin requise")
+        c.equal(ProviderID.routerPlus.requiredKeys, [.routerPlusManagement], "RouterPlus : clé management requise")
+        c.equal(ProviderID.openCodeGo.isCLIProvider, true, "OpenCode Go : CLI")
+        c.equal(ProviderID.anthropic.keySpecs.count, 1, "Anthropic : un champ de clé")
+        c.equal(ProviderID.routerPlus.keySpecs.count, 2, "RouterPlus : deux champs de clé")
+        c.equal(AppConfig.default.providers.count, 19, "config par défaut : dix-neuf fournisseurs")
+        c.equal(AppConfig.default.providers.filter { $0.enabled }.count, 4, "config par défaut : quatre forfaits activés")
+        c.equal(AppConfig.default.providers.first(where: { $0.id == .anthropic })?.enabled, false, "nouveau fournisseur désactivé par défaut")
+        c.equal(AppConfig.default.providers.first(where: { $0.id == .openCodeGo })?.enabled, true, "forfait d'origine activé par défaut")
+
+        var extraCreds = Credentials()
+        extraCreds.set("sk-ant-admin01-test", for: .anthropicAdmin)
+        c.equal(extraCreds.value(for: .anthropicAdmin), "sk-ant-admin01-test", "credentials : clé supplémentaire")
+        c.equal(extraCreds.value(for: .deepSeek), "", "credentials : clé absente vide")
+        let extraData = try! JSONEncoder().encode(extraCreds)
+        let extraDecoded = try! JSONDecoder().decode(Credentials.self, from: extraData)
+        c.equal(extraDecoded.value(for: .anthropicAdmin), "sk-ant-admin01-test", "credentials : clé supplémentaire persistée")
+        let legacyCreds = try! JSONDecoder().decode(Credentials.self, from: "{\"openRouterKey\":\"sk-or-v1-x\"}".data(using: .utf8)!)
+        c.equal(legacyCreds.openRouterKey, "sk-or-v1-x", "credentials : ancien format conservé")
+        c.equal(legacyCreds.value(for: .anthropicAdmin), "", "credentials : ancien format sans clé supplémentaire")
+        c.equal(SecretKey.anthropicAdmin.defaultEnvironmentName, "ANTHROPIC_ADMIN_KEY", "variable Anthropic par défaut")
+        c.equal(SecretKey.anthropicAdmin.provider, .anthropic, "clé Anthropic liée au fournisseur")
+        var extraEnv = SecretEnvironment()
+        c.equal(extraEnv.name(for: .anthropicAdmin), "ANTHROPIC_ADMIN_KEY", "environnement : nom par défaut")
+        extraEnv.setName("MY_ANTHROPIC_KEY", for: .anthropicAdmin)
+        c.equal(extraEnv.name(for: .anthropicAdmin), "MY_ANTHROPIC_KEY", "environnement : nom personnalisé")
+        var extraCmds = SecretCommands()
+        extraCmds.set("echo x", for: .anthropicAdmin)
+        c.equal(extraCmds.value(for: .anthropicAdmin), "echo x", "commande : clé supplémentaire")
+        keyStore.credentials.set("sk-ant-admin01-x", for: .anthropicAdmin)
+        c.equal(keyStore.isAvailable(.anthropicAdmin), true, "disponibilité : clé Anthropic présente")
+        c.equal(demoReady.isProviderReady(.anthropic), false, "prêt : Anthropic sans clé")
+
+        let deepSeekJSON = "{\"is_available\":true,\"balance_infos\":[{\"currency\":\"CNY\",\"total_balance\":\"10.00\"},{\"currency\":\"USD\",\"total_balance\":\"5.50\",\"granted_balance\":\"1.00\",\"topped_up_balance\":\"4.50\"}]}".data(using: .utf8)!
+        let deepSeekReading = try! DeepSeekProvider.parse(deepSeekJSON, now: Date())
+        c.equal(deepSeekReading.primaryValue, "$5,50", "DeepSeek : solde USD choisi")
+        c.equal(deepSeekReading.limited, false, "DeepSeek : disponible")
+        c.equal(deepSeekReading.notes.count, 2, "DeepSeek : détail offert et rechargé")
+        let deepSeekEmpty = try! DeepSeekProvider.parse("{\"is_available\":false,\"balance_infos\":[{\"currency\":\"USD\",\"total_balance\":\"0.00\"}]}".data(using: .utf8)!, now: Date())
+        c.equal(deepSeekEmpty.limited, true, "DeepSeek : solde vide limité")
+
+        let moonshotJSON = "{\"code\":0,\"data\":{\"available_balance\":49.58894,\"voucher_balance\":46.58893,\"cash_balance\":3.00001},\"status\":true}".data(using: .utf8)!
+        let moonshotReading = try! MoonshotProvider.parse(moonshotJSON, now: Date())
+        c.equal(moonshotReading.primaryValue, "$49,59", "Moonshot : solde disponible")
+        c.equal(moonshotReading.limited, false, "Moonshot : non limité")
+        let moonshotZero = try! MoonshotProvider.parse("{\"code\":0,\"data\":{\"available_balance\":0,\"voucher_balance\":0,\"cash_balance\":0},\"status\":true}".data(using: .utf8)!, now: Date())
+        c.equal(moonshotZero.limited, true, "Moonshot : solde nul limité")
+
+        let anthropicJSON = "{\"data\":[{\"results\":[{\"amount\":\"123.45\",\"currency\":\"USD\"}]},{\"results\":[{\"amount\":\"76.55\",\"currency\":\"USD\"}]}],\"has_more\":false}".data(using: .utf8)!
+        let anthropicReading = try! AnthropicProvider.parse(anthropicJSON, now: Date())
+        c.equal(anthropicReading.primaryValue, "$2,00", "Anthropic : montants en cents convertis")
+        c.equal(anthropicReading.limited, false, "Anthropic : dépense sans limite")
+        let openAIJSON = "{\"data\":[{\"results\":[{\"amount\":{\"value\":1.25,\"currency\":\"usd\"}}]},{\"results\":[{\"amount\":{\"value\":2.5,\"currency\":\"usd\"}}]}],\"has_more\":false}".data(using: .utf8)!
+        let openAIReading = try! OpenAIProvider.parse(openAIJSON, now: Date())
+        c.equal(openAIReading.primaryValue, "$3,75", "OpenAI : dépense du mois")
+
+        let zaiJSON = "{\"code\":200,\"success\":true,\"data\":{\"level\":\"lite\",\"limits\":[{\"type\":\"TOKENS_LIMIT\",\"unit\":3,\"number\":5,\"percentage\":20,\"nextResetTime\":1797252896934},{\"type\":\"TOKENS_LIMIT\",\"unit\":6,\"number\":1,\"percentage\":4,\"nextResetTime\":1797839532983},{\"type\":\"TIME_LIMIT\",\"unit\":5,\"number\":1,\"percentage\":0}]}}".data(using: .utf8)!
+        let zaiReading = try! ZaiProvider.parse(zaiJSON, now: Date())
+        c.equal(zaiReading.meters.count, 2, "Z.ai : deux fenêtres")
+        c.equal(zaiReading.meters.map { $0.label }, ["Fenêtre 5 h", "Semaine"], "Z.ai : libellés")
+        c.equal(zaiReading.remainingPercent, 80, "Z.ai : fenêtre la plus contrainte")
+        c.equal(zaiReading.plan, "lite", "Z.ai : niveau du forfait")
+        c.equal(zaiReading.limited, false, "Z.ai : non limité")
+        let zaiLimited = try! ZaiProvider.parse("{\"code\":200,\"success\":true,\"data\":{\"limits\":[{\"type\":\"CREDIT_LIMIT\",\"unit\":3,\"number\":5,\"percentage\":100}]}}".data(using: .utf8)!, now: Date())
+        c.equal(zaiLimited.limited, true, "Z.ai : crédit épuisé limité")
+
+        let minimaxJSON = "{\"model_remains\":[{\"model_name\":\"general\",\"current_interval_used_percent\":\"8%\",\"current_interval_total_percent\":\"100%\",\"current_interval_status\":1,\"end_time\":1796731215319,\"current_weekly_used_percent\":\"19%\",\"current_weekly_total_percent\":\"100%\",\"current_weekly_status\":1,\"weekly_end_time\":1797274352477}],\"base_resp\":{\"status_code\":0,\"status_msg\":\"success\"}}".data(using: .utf8)!
+        let minimaxReading = try! MiniMaxProvider.parse(minimaxJSON, now: Date())
+        c.equal(minimaxReading.meters.count, 2, "MiniMax : deux fenêtres")
+        c.equal(minimaxReading.remainingPercent, 81, "MiniMax : semaine la plus contrainte")
+        c.equal(minimaxReading.limited, false, "MiniMax : non limité")
+        let minimaxUnlimited = try! MiniMaxProvider.parse("{\"model_remains\":[{\"model_name\":\"general\",\"current_interval_used_percent\":\"8%\",\"current_interval_total_percent\":\"100%\",\"current_interval_status\":1,\"current_weekly_status\":3}],\"base_resp\":{\"status_code\":0}}".data(using: .utf8)!, now: Date())
+        c.equal(minimaxUnlimited.meters.count, 1, "MiniMax : fenêtre sans limite ignorée")
+        var minimaxThrows = false
+        do { _ = try MiniMaxProvider.parse("{\"base_resp\":{\"status_code\":1016,\"status_msg\":\"invalid api key\"}}".data(using: .utf8)!) } catch { minimaxThrows = true }
+        c.check(minimaxThrows, "MiniMax : code d'erreur métier lève une erreur")
+
+        let syntheticJSON = "{\"planWeeklyLimit\":{\"nextRegenAt\":\"2026-12-22T20:40:06Z\",\"percentRemaining\":31.18,\"nextRegenPercent\":2},\"search\":{\"hourly\":{\"limit\":250,\"requests\":10,\"renewsAt\":\"2026-12-22T20:39:26Z\"}}}".data(using: .utf8)!
+        let syntheticReading = try! SyntheticProvider.parse(syntheticJSON, now: Date())
+        c.equal(syntheticReading.meters.count, 1, "Synthetic : une fenêtre hebdomadaire")
+        c.close(syntheticReading.remainingPercent ?? -1, 31.18, "Synthetic : reste hebdomadaire", tolerance: 0.0001)
+        c.check(syntheticReading.notes.contains(where: { $0.contains("Recherche") }), "Synthetic : note recherche")
+        let syntheticLegacy = try! SyntheticProvider.parse("{\"rollingFiveHourLimit\":{\"remaining\":27,\"max\":135,\"nextTickAt\":\"2026-11-21T10:30:00Z\"},\"weeklyTokenLimit\":{\"nextRegenAt\":\"2026-11-25T00:00:00Z\",\"percentRemaining\":75}}".data(using: .utf8)!, now: Date())
+        c.equal(syntheticLegacy.meters.count, 2, "Synthetic : ancien format deux fenêtres")
+        c.close(syntheticLegacy.meters.first(where: { $0.id == "5h" })?.remainingPercent ?? -1, 20, "Synthetic : fenêtre 5 h à 20 %", tolerance: 0.0001)
+
+        let elevenJSON = "{\"tier\":\"starter\",\"character_count\":1000,\"character_limit\":10000,\"next_character_count_reset_unix\":1738356858,\"status\":\"active\"}".data(using: .utf8)!
+        let elevenReading = try! ElevenLabsProvider.parse(elevenJSON, now: Date())
+        c.close(elevenReading.remainingPercent ?? -1, 90, "ElevenLabs : reste 90 %", tolerance: 0.0001)
+        c.equal(elevenReading.plan, "starter", "ElevenLabs : formule")
+        c.equal(elevenReading.limited, false, "ElevenLabs : non limité")
+
+        let cursorJSON = "{\"totalUsageEventsCount\":2,\"usageEvents\":[{\"chargedCents\":21.36232},{\"chargedCents\":\"37.33\"}],\"pagination\":{\"numPages\":1,\"currentPage\":1,\"hasNextPage\":false}}".data(using: .utf8)!
+        let cursorReading = try! CursorProvider.parse(cursorJSON, now: Date())
+        c.equal(cursorReading.primaryValue, "$0,59", "Cursor : dépense en cents")
+        c.check(cursorReading.notes.contains(where: { $0.contains("2 événements") }), "Cursor : nombre d'événements")
+
+        let githubJSON = "{\"user\":\"monalisa\",\"usageItems\":[{\"product\":\"Copilot AI Credits\",\"sku\":\"AI Credit\",\"model\":\"GPT-5\",\"unitType\":\"ai-credits\",\"pricePerUnit\":0.01,\"grossQuantity\":100,\"grossAmount\":1,\"discountQuantity\":0,\"discountAmount\":0,\"netQuantity\":100,\"netAmount\":1}]}".data(using: .utf8)!
+        let githubReading = try! GitHubCopilotProvider.parse(githubJSON, now: Date())
+        c.equal(githubReading.primaryValue, "$1,00", "GitHub Copilot : montant net")
+        c.check(githubReading.notes.contains(where: { $0.contains("100 crédits IA") }), "GitHub Copilot : crédits IA")
+
+        let togetherJSON = "{\"data\":[{\"date\":\"2026-12-01\",\"line_items\":[{\"type\":\"usage\",\"product_name\":\"Tokens\",\"cost\":\"1.25\"},{\"type\":\"fixed\",\"product_name\":\"Reservation\",\"cost\":\"2.50\"}]}],\"next_cursor\":null,\"currency\":\"USD\"}".data(using: .utf8)!
+        let togetherReading = try! TogetherProvider.parse(togetherJSON, now: Date())
+        c.equal(togetherReading.primaryValue, "$3,75", "Together : somme des lignes")
+
+        let fireworksJSON = "{\"lineItems\":[{\"totalCost\":{\"currencyCode\":\"USD\",\"units\":\"1\",\"nanos\":500000000}},{\"totalCost\":{\"currencyCode\":\"USD\",\"units\":\"2\",\"nanos\":0}}]}".data(using: .utf8)!
+        let fireworksReading = try! FireworksProvider.parse(fireworksJSON, now: Date())
+        c.equal(fireworksReading.primaryValue, "$3,50", "Fireworks : unités et nanos")
+
+        let stabilityReading = try! StabilityProvider.parse("{\"credits\":123.45}".data(using: .utf8)!, now: Date())
+        c.check(stabilityReading.primaryValue?.contains("123") == true, "Stability : crédits")
+        c.equal(stabilityReading.limited, false, "Stability : crédits positifs")
+
+        let deepgramReading = try! DeepgramProvider.parse("{\"balances\":[{\"balance_id\":\"a\",\"amount\":10.5,\"units\":\"USD\"},{\"balance_id\":\"b\",\"amount\":2.25,\"units\":\"USD\"}]}".data(using: .utf8)!, now: Date(), projectName: "Prod")
+        c.equal(deepgramReading.primaryValue, "$12,75", "Deepgram : somme des soldes")
+        c.check(deepgramReading.notes.contains(where: { $0.contains("Prod") }), "Deepgram : nom du projet")
+
+        let vercelJSONL = "{\"BilledCost\":\"2.5\",\"BillingCurrency\":\"USD\"}\n{\"BilledCost\":\"1.25\",\"BillingCurrency\":\"USD\"}\n".data(using: .utf8)!
+        let vercelReading = try! VercelProvider.parse(vercelJSONL, now: Date())
+        c.equal(vercelReading.primaryValue, "$3,75", "Vercel : JSONL FOCUS")
+
+        let monthDate = Formatting.parseISO("2026-12-28T13:30:00Z")!
+        c.equal(Formatting.monthKeyUTC(monthDate), "2026-12", "mois UTC")
+        c.equal(Formatting.isoDateString(Formatting.startOfMonthUTC(monthDate)), "2026-12-01", "début de mois UTC")
+        c.equal(Formatting.isoDateString(Formatting.startOfNextMonthUTC(monthDate)), "2027-01-01", "mois suivant UTC")
+        c.check(Formatting.currency(12.5, code: "CNY").hasPrefix("¥"), "format yuan")
+        c.check(Formatting.currency(12.5, code: "EUR").hasPrefix("EUR"), "format devise générique")
+        c.equal(SecretRedactor.redact("fw_abcdefghijklmnop1234"), "[redacted]", "assainissement : clé Fireworks")
+        c.equal(SecretRedactor.redact("Authorization: Token abcdefghijklmnop1234"), "Authorization: [redacted]", "assainissement : jeton Token")
+
+        var spendConfig = AppConfig.default
+        spendConfig.providers = [
+            ProviderConfig(id: .deepSeek, enabled: true, badge: "DS"),
+            ProviderConfig(id: .anthropic, enabled: true, badge: "CL")
+        ]
+        let spendReadings: [ProviderID: ProviderReading] = [
+            .deepSeek: try! DeepSeekProvider.parse(deepSeekJSON, now: Date()),
+            .anthropic: try! AnthropicProvider.parse(anthropicJSON, now: Date())
+        ]
+        let spendSegments = BarBuilder.segments(config: spendConfig, readings: spendReadings)
+        c.equal(spendSegments.map { $0.text }, ["$5,50", "$2,00"], "barre : soldes et dépenses affichés")
+        c.equal(spendSegments.map { $0.level }, [.ok, .ok], "barre : solde et dépense sans limite en vert")
+        let spendTooltip = BarBuilder.tooltip(config: spendConfig, readings: spendReadings, segments: spendSegments)
+        c.check(spendTooltip.contains("DeepSeek : $5,50 solde"), "infobulle : solde DeepSeek")
+        let spendAccessibility = BarBuilder.accessibilityLabel(config: spendConfig, readings: spendReadings, segments: spendSegments)
+        c.check(spendAccessibility.contains("Anthropic Claude : $2,00 ce mois"), "accessibilité : dépense Anthropic")
+        let zeroDeepSeek = try! DeepSeekProvider.parse("{\"is_available\":false,\"balance_infos\":[{\"currency\":\"USD\",\"total_balance\":\"0.00\"}]}".data(using: .utf8)!, now: Date())
+        let zeroSegments = BarBuilder.segments(config: spendConfig, readings: [.deepSeek: zeroDeepSeek])
+        c.equal(zeroSegments.first?.level, .critical, "barre : solde épuisé en critique")
+        c.equal(ProviderID.allCases.filter { $0.category == .quota }.count, 8, "huit fournisseurs de quota")
+        c.equal(ProviderID.allCases.filter { $0.category == .balance }.count, 4, "quatre fournisseurs de solde")
+        c.equal(ProviderID.allCases.filter { $0.category == .spend }.count, 7, "sept fournisseurs de dépense")
 
         // Sensitive file removal.
         let sensitiveURL = tempDir.appendingPathComponent("sensitive.txt")

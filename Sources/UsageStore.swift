@@ -298,11 +298,19 @@ final class UsageStore: ObservableObject {
     }
 
     func testAllProviders() async {
-        let ids = ProviderID.allCases
+        let ids = ProviderID.allCases.filter { isProviderReady($0) }
         await withTaskGroup(of: Void.self) { group in
             for id in ids {
                 group.addTask { await self.testProvider(id) }
             }
+        }
+    }
+
+    /// Enables a provider after the user adds a key for it.
+    func enableProvider(_ id: ProviderID) {
+        guard let index = config.providers.firstIndex(where: { $0.id == id }) else { return }
+        if !config.providers[index].enabled {
+            config.providers[index].enabled = true
         }
     }
 
@@ -316,8 +324,8 @@ final class UsageStore: ObservableObject {
         switch id {
         case .openCodeGo: return openCodeCLIPath != nil
         case .grokUltra: return grokCLIPath != nil
-        case .routerPlus: return credentials.isAvailable(.routerPlusManagement)
-        case .openRouter: return credentials.isAvailable(.openRouter)
+        default:
+            return id.requiredKeys.contains { credentials.isAvailable($0) }
         }
     }
 

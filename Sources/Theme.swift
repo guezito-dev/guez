@@ -129,8 +129,9 @@ struct ProviderIcon: View {
                 .frame(width: size, height: size)
                 .foregroundStyle(color)
         } else {
-            Rectangle()
-                .fill(color.opacity(0.35))
+            Image(systemName: provider.symbolName)
+                .font(.system(size: size * 0.82, weight: .semibold))
+                .foregroundStyle(color)
                 .frame(width: size, height: size)
         }
     }

@@ -150,12 +150,9 @@ struct AppConfig: Codable, Equatable {
 
     static var `default`: AppConfig {
         AppConfig(
-            providers: [
-                ProviderConfig(id: .openCodeGo, enabled: true, badge: "GO"),
-                ProviderConfig(id: .routerPlus, enabled: true, badge: "RP"),
-                ProviderConfig(id: .openRouter, enabled: true, badge: "OR"),
-                ProviderConfig(id: .grokUltra, enabled: true, badge: "GK")
-            ],
+            providers: ProviderID.allCases.map {
+                ProviderConfig(id: $0, enabled: $0.isEnabledByDefault, badge: $0.defaultBadge)
+            },
             displayMode: .remaining,
             separator: .dot,
             showErrorInBar: true,
@@ -196,7 +193,7 @@ struct AppConfig: Codable, Equatable {
             cleaned.append(p)
         }
         for id in ProviderID.allCases where !seen.contains(id) {
-            cleaned.append(ProviderConfig(id: id, enabled: true, badge: id.defaultBadge))
+            cleaned.append(ProviderConfig(id: id, enabled: id.isEnabledByDefault, badge: id.defaultBadge))
         }
         copy.providers = cleaned
 
