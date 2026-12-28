@@ -97,8 +97,8 @@ final class HoverPanelController {
             backing: .buffered,
             defer: false
         )
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
+        panel.isOpaque = true
+        panel.backgroundColor = GuezPalette.nsSurface
         panel.hasShadow = false
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -125,20 +125,17 @@ final class HoverPanelController {
         hosting.frame = NSRect(x: 0, y: 0, width: width, height: height)
         panel.setFrame(NSRect(x: x, y: y, width: width, height: height), display: true)
         if !panel.isVisible {
-            panel.alphaValue = 0
+            panel.alphaValue = 1
             panel.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.12
-                panel.animator().alphaValue = 1
-            }
         } else {
             panel.orderFrontRegardless()
         }
     }
 
     func hide() {
-        panel.orderOut(nil)
+        panel.contentView?.layer?.removeAllAnimations()
         panel.alphaValue = 1
+        panel.orderOut(nil)
     }
 }
 
@@ -197,8 +194,8 @@ final class PopoverPanelController: NSObject, NSWindowDelegate {
             defer: false
         )
         super.init()
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
+        panel.isOpaque = true
+        panel.backgroundColor = GuezPalette.nsBackground
         panel.hasShadow = false
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -252,13 +249,9 @@ final class PopoverPanelController: NSObject, NSWindowDelegate {
         anchorScreen = screen
         position()
         if !panel.isVisible {
-            panel.alphaValue = 0
+            panel.alphaValue = 1
             panel.orderFrontRegardless()
             panel.makeKey()
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.12
-                panel.animator().alphaValue = 1
-            }
         } else {
             panel.orderFrontRegardless()
             panel.makeKey()
@@ -268,8 +261,9 @@ final class PopoverPanelController: NSObject, NSWindowDelegate {
 
     func hide() {
         removeMonitors()
-        panel.orderOut(nil)
+        panel.contentView?.layer?.removeAllAnimations()
         panel.alphaValue = 1
+        panel.orderOut(nil)
     }
 
     private func installMonitors() {

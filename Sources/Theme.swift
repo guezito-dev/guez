@@ -20,6 +20,7 @@ enum GuezPalette {
     static let unknown = Color(hex: "#8E8E88")
 
     static let nsBackground = NSColor(hex: "#0B0B0B")
+    static let nsSurface = NSColor(hex: "#141414")
     static let nsCream = NSColor(hex: "#F4F2EA")
     static let nsMuted = NSColor(hex: "#9A9A94")
     static let nsCoral = NSColor(hex: "#E2664B")

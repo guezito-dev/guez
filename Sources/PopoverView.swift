@@ -336,6 +336,15 @@ private struct ProviderBlock: View {
             return reading.notes.first ?? ""
         }
         if let headline = reading.headline, !headline.isEmpty {
+            let isRemainingHeadline = headline.contains(" restants sur ") || headline.contains(" remaining of ")
+            if isRemainingHeadline {
+                if config.displayMode == .remaining {
+                    return headline
+                }
+                if let detail = primaryMeter?.detail, !detail.isEmpty {
+                    return detail
+                }
+            }
             if L10n.shared.language == .fr {
                 return headline.replacingOccurrences(of: " restants sur ", with: " sur ")
             }
