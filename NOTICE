@@ -1,0 +1,18 @@
+guez
+Copyright (c) 2026 guez contributors
+
+This project is licensed under the MIT License. See LICENSE.
+
+Bundled fonts
+-------------
+Rubik and Unbounded are licensed under the SIL Open Font License, Version 1.1.
+License texts are included in Resources/Fonts/Rubik-OFL.txt and
+Resources/Fonts/Unbounded-OFL.txt.
+
+Provider names and icons
+------------------------
+The monochrome provider icons in Resources/Icons are derived from the official
+logos of OpenCode, RouterPlus, OpenRouter and xAI/Grok. Those names and logos
+are trademarks of their respective owners and are used only to identify the
+services. They are not covered by the MIT License. The guez wordmark, app icon
+and compact bar mark are original to this project.

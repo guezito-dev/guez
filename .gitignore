@@ -1,0 +1,8 @@
+.DS_Store
+dist/
+dist-lab/
+build/
+DerivedData/
+*.xcuserstate
+*.swp
+*~
