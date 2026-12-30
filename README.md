@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/screenshots/logo.png" alt="guez app icon" width="128">
+</p>
+
 # guez
 
 **Your AI plans, at a glance.**
