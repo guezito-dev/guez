@@ -332,6 +332,30 @@ enum SelfTest {
         c.equal(orNoneReading.primaryLabel, "Aucun plafond de budget", "OpenRouter : libellé sans plafond")
         c.equal(orNoneReading.meters.count, 0, "OpenRouter : aucune jauge sans plafond")
 
+        let orCredits = """
+        {"data":{"total_credits":28.24,"total_usage":4.79}}
+        """.data(using: .utf8)!
+        let orAccountReading = try! OpenRouterProvider.parse(orJSON, credits: orCredits, now: Date(timeIntervalSince1970: 1_800_000_000))
+        c.equal(orAccountReading.primaryValue, "$23,45", "OpenRouter : crédit restant du compte")
+        c.equal(orAccountReading.primaryLabel, "crédit du compte", "OpenRouter : libellé crédit du compte")
+        c.equal(orAccountReading.headline, "Crédit du compte : $23,45", "OpenRouter : résumé crédit du compte")
+        c.equal(orAccountReading.remainingPercent, nil, "OpenRouter : pas de pourcentage de plafond clé en mode crédit")
+        c.equal(orAccountReading.usedPercent, nil, "OpenRouter : pas de pourcentage utilisé en mode crédit")
+        c.equal(orAccountReading.meters.count, 0, "OpenRouter : aucune jauge de plafond en mode crédit")
+        c.equal(orAccountReading.limited, false, "OpenRouter : crédit du compte non épuisé")
+        c.check(orAccountReading.notes.first?.contains("$4,79 utilisés sur $28,24") == true, "OpenRouter : détail du crédit du compte")
+        c.check(orAccountReading.notes.last?.contains("$4,76 ce mois") == true, "OpenRouter : dépense du mois conservée")
+
+        let orCreditsEmpty = """
+        {"data":{"total_credits":10,"total_usage":12}}
+        """.data(using: .utf8)!
+        let orEmptyAccountReading = try! OpenRouterProvider.parse(orJSON, credits: orCreditsEmpty, now: Date())
+        c.equal(orEmptyAccountReading.primaryValue, "$0,00", "OpenRouter : crédit du compte épuisé affiché à zéro")
+        c.equal(orEmptyAccountReading.limited, true, "OpenRouter : crédit du compte épuisé marqué limité")
+        let orBadCredits = "pas du json".data(using: .utf8)!
+        let orFallbackReading = try! OpenRouterProvider.parse(orJSON, credits: orBadCredits, now: Date())
+        c.equal(orFallbackReading.primaryLabel, "Plafond mensuel de la clé", "OpenRouter : repli sur le plafond clé si crédits illisibles")
+
         // MARK: RouterPlus
         let rpJSON = """
         {"data":[{"date":"2026-12-27","attempts":2,"input_tokens":426741730,"cached_input_tokens":414247808,"output_tokens":2183254}],"group_by":"day"}

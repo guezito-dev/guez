@@ -73,7 +73,7 @@ Environment variables and external commands remain available under **Advanced op
 | --- | --- | --- |
 | RouterPlus Pass | `GET https://api.routerplus.com/v1/activity` and `GET https://api.routerplus.com/v1/usage` | Management read key (`tm_mk_...`) for activity, optional inference key (`tm_vk_...`) for credit balance. Plan and cycle anchor day are configurable. |
 | OpenCode Go | Local `opencode-cli api --standalone GET /api/experimental/usage/limits` | CLI login. guez does not store an OpenCode key. |
-| OpenRouter | `GET https://openrouter.ai/api/v1/key` | API key (`sk-or-v1-...`). |
+| OpenRouter | `GET https://openrouter.ai/api/v1/credits` and `GET https://openrouter.ai/api/v1/key` | API key (`sk-or-v1-...`). Shows remaining account credit, with key limits as fallback. |
 | Grok Ultra | Local `grok usage --json` | CLI login (`grok login`). guez does not store a Grok key. |
 | Z.ai GLM | `GET https://api.z.ai/api/monitor/usage/quota/limit` | GLM Coding Plan API key. 5 hour and weekly windows. |
 | MiniMax | `GET https://api.minimax.io/backend/account/token_plan/remains_percent` | M Plan or Token Plan API key. 5 hour and weekly windows. |

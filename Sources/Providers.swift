@@ -344,6 +344,14 @@ struct OpenRouterResponse: Decodable {
     let data: KeyDTO
 }
 
+struct OpenRouterCreditsResponse: Decodable {
+    struct CreditsDTO: Decodable {
+        let total_credits: Double?
+        let total_usage: Double?
+    }
+    let data: CreditsDTO
+}
+
 struct OpenRouterBudget: Equatable {
     var scope: String
     var interval: String?
@@ -396,7 +404,16 @@ enum OpenRouterProvider {
         )
     }
 
-    static func parse(_ data: Data, now: Date = Date()) throws -> ProviderReading {
+    static func accountCredit(from data: Data) -> (total: Double, usage: Double, remaining: Double)? {
+        guard let root = try? JSONDecoder().decode(OpenRouterCreditsResponse.self, from: data),
+              let total = root.data.total_credits,
+              let usage = root.data.total_usage else { return nil }
+        let cleanTotal = max(0, total)
+        let cleanUsage = max(0, usage)
+        return (cleanTotal, cleanUsage, cleanTotal - cleanUsage)
+    }
+
+    static func parse(_ data: Data, credits: Data? = nil, now: Date = Date()) throws -> ProviderReading {
         let root: OpenRouterResponse
         do {
             root = try JSONDecoder().decode(OpenRouterResponse.self, from: data)
@@ -458,6 +475,27 @@ enum OpenRouterProvider {
         let monthly = key.usage_monthly ?? 0
         let monthlyUsageText = T("Dépensé : \(Formatting.usd(daily)) aujourd'hui · \(Formatting.usd(weekly)) cette semaine · \(Formatting.usd(monthly)) ce mois", "Spent: \(Formatting.usd(daily)) today · \(Formatting.usd(weekly)) this week · \(Formatting.usd(monthly)) this month")
 
+        if let credits, let account = accountCredit(from: credits) {
+            let remaining = max(0, account.remaining)
+            let value = Formatting.usd(remaining)
+            let detail = T("\(Formatting.usd(account.usage)) utilisés sur \(Formatting.usd(account.total))",
+                           "\(Formatting.usd(account.usage)) used of \(Formatting.usd(account.total))")
+            return ProviderReading(
+                provider: .openRouter,
+                updatedAt: now,
+                plan: nil,
+                primaryLabel: T("crédit du compte", "account credit"),
+                usedPercent: nil,
+                remainingPercent: nil,
+                limited: account.remaining <= 0.005,
+                headline: T("Crédit du compte : \(value)", "Account credit: \(value)"),
+                meters: [],
+                notes: [detail, monthlyUsageText],
+                error: nil,
+                primaryValue: value
+            )
+        }
+
         if let primary {
             let plan: String
             if primary.scope == "key_limit" {
@@ -514,11 +552,14 @@ enum OpenRouterProvider {
         guard !key.isEmpty else {
             throw ProviderFailure.message(T("Ajoutez votre clé OpenRouter dans Comptes.", "Add your OpenRouter key in Accounts."))
         }
-        guard let url = URL(string: "https://openrouter.ai/api/v1/key") else {
+        guard let keyURL = URL(string: "https://openrouter.ai/api/v1/key"),
+              let creditsURL = URL(string: "https://openrouter.ai/api/v1/credits") else {
             throw ProviderFailure.message(T("Adresse du service OpenRouter invalide.", "Invalid OpenRouter service address."))
         }
-        let data = try await HTTPClient.getJSON(url: url, headers: ["Authorization": "Bearer \(key)"])
-        return try parse(data, now: Date())
+        let headers = ["Authorization": "Bearer \(key)"]
+        let data = try await HTTPClient.getJSON(url: keyURL, headers: headers)
+        let credits = try? await HTTPClient.getJSON(url: creditsURL, headers: headers)
+        return try parse(data, credits: credits, now: Date())
     }
 }
 
