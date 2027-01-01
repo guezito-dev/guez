@@ -36,7 +36,14 @@ cp -R Resources/Icons "$RESOURCES/Icons"
 cp -R Resources/Fonts "$RESOURCES/Fonts"
 printf 'APPL????' > "$CONTENTS/PkgInfo"
 
-codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+# Préférer un certificat local stable : la signature ad hoc change à chaque
+# build et le Trousseau redemande l'accès aux clés à chaque fois.
+SIGN_IDENTITY="${GUEZ_SIGN_IDENTITY:-guez Local Signing}"
+if security find-certificate -c "$SIGN_IDENTITY" "$HOME/Library/Keychains/login.keychain-db" >/dev/null 2>&1; then
+    codesign --force --sign "$SIGN_IDENTITY" "$APP" >/dev/null 2>&1 || codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+else
+    codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+fi
 
 echo "Construit : $(pwd)/$APP"
 
