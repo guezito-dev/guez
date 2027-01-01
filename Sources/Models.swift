@@ -139,7 +139,7 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .openCodeGo: return T("5 h · semaine · mois", "5 h · week · month")
         case .routerPlus: return T("Pass DeepSeek mensuel", "Monthly DeepSeek Pass")
-        case .openRouter: return T("Crédit restant du compte", "Remaining account credit")
+        case .openRouter: return T("Utilisation du crédit du compte", "Account credit usage")
         case .grokUltra: return T("Pool hebdomadaire Ultra", "Weekly Ultra pool")
         case .zai: return T("5 h · semaine", "5 h · week")
         case .minimax: return T("5 h · semaine", "5 h · week")

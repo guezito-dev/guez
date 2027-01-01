@@ -476,23 +476,36 @@ enum OpenRouterProvider {
         let monthlyUsageText = T("Dépensé : \(Formatting.usd(daily)) aujourd'hui · \(Formatting.usd(weekly)) cette semaine · \(Formatting.usd(monthly)) ce mois", "Spent: \(Formatting.usd(daily)) today · \(Formatting.usd(weekly)) this week · \(Formatting.usd(monthly)) this month")
 
         if let credits, let account = accountCredit(from: credits) {
+            let total = max(0, account.total)
+            let usage = max(0, account.usage)
             let remaining = max(0, account.remaining)
-            let value = Formatting.usd(remaining)
-            let detail = T("\(Formatting.usd(account.usage)) utilisés sur \(Formatting.usd(account.total))",
-                           "\(Formatting.usd(account.usage)) used of \(Formatting.usd(account.total))")
+            let usedPercent = Formatting.clampPercent(total > 0 ? usage / total * 100 : 0)
+            let remainingPercent = total > 0 ? Formatting.clampPercent(remaining / total * 100) : 0
+            let limited = total <= 0 || remaining <= 0.005
+            let detail = T("\(Formatting.usd(usage)) utilisés sur \(Formatting.usd(total))",
+                           "\(Formatting.usd(usage)) used of \(Formatting.usd(total))")
+            let meter = Meter(
+                id: "openrouter-credit",
+                label: T("Crédit du compte", "Account credit"),
+                usedPercent: usedPercent,
+                remainingPercent: remainingPercent,
+                resetsAt: nil,
+                limited: limited,
+                detail: detail
+            )
             return ProviderReading(
                 provider: .openRouter,
                 updatedAt: now,
                 plan: nil,
-                primaryLabel: T("crédit du compte", "account credit"),
-                usedPercent: nil,
-                remainingPercent: nil,
-                limited: account.remaining <= 0.005,
-                headline: T("Crédit du compte : \(value)", "Account credit: \(value)"),
-                meters: [],
-                notes: [detail, monthlyUsageText],
-                error: nil,
-                primaryValue: value
+                primaryLabel: T("Crédit du compte", "Account credit"),
+                usedPercent: usedPercent,
+                remainingPercent: remainingPercent,
+                limited: limited,
+                headline: T("\(Formatting.usd(remaining)) restants sur \(Formatting.usd(total))",
+                            "\(Formatting.usd(remaining)) remaining of \(Formatting.usd(total))"),
+                meters: [meter],
+                notes: [monthlyUsageText],
+                error: nil
             )
         }
 

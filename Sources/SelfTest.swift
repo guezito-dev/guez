@@ -336,21 +336,24 @@ enum SelfTest {
         {"data":{"total_credits":28.24,"total_usage":4.79}}
         """.data(using: .utf8)!
         let orAccountReading = try! OpenRouterProvider.parse(orJSON, credits: orCredits, now: Date(timeIntervalSince1970: 1_800_000_000))
-        c.equal(orAccountReading.primaryValue, "$23,45", "OpenRouter : crédit restant du compte")
-        c.equal(orAccountReading.primaryLabel, "crédit du compte", "OpenRouter : libellé crédit du compte")
-        c.equal(orAccountReading.headline, "Crédit du compte : $23,45", "OpenRouter : résumé crédit du compte")
-        c.equal(orAccountReading.remainingPercent, nil, "OpenRouter : pas de pourcentage de plafond clé en mode crédit")
-        c.equal(orAccountReading.usedPercent, nil, "OpenRouter : pas de pourcentage utilisé en mode crédit")
-        c.equal(orAccountReading.meters.count, 0, "OpenRouter : aucune jauge de plafond en mode crédit")
+        c.equal(orAccountReading.primaryValue, nil, "OpenRouter : pas de montant en valeur principale")
+        c.equal(orAccountReading.primaryLabel, "Crédit du compte", "OpenRouter : libellé crédit du compte")
+        c.check(abs((orAccountReading.usedPercent ?? -1) - (4.79 / 28.24 * 100)) < 0.0001, "OpenRouter : pourcentage utilisé du crédit du compte")
+        c.check(abs((orAccountReading.remainingPercent ?? -1) - ((28.24 - 4.79) / 28.24 * 100)) < 0.0001, "OpenRouter : pourcentage restant du crédit du compte")
+        c.equal(orAccountReading.headline, "$23,45 restants sur $28,24", "OpenRouter : résumé du crédit du compte")
+        c.equal(orAccountReading.meters.count, 1, "OpenRouter : une jauge de crédit du compte")
+        c.equal(orAccountReading.meters.first?.label, "Crédit du compte", "OpenRouter : libellé de la jauge de crédit")
+        c.equal(orAccountReading.meters.first?.detail, "$4,79 utilisés sur $28,24", "OpenRouter : détail de la jauge de crédit")
         c.equal(orAccountReading.limited, false, "OpenRouter : crédit du compte non épuisé")
-        c.check(orAccountReading.notes.first?.contains("$4,79 utilisés sur $28,24") == true, "OpenRouter : détail du crédit du compte")
-        c.check(orAccountReading.notes.last?.contains("$4,76 ce mois") == true, "OpenRouter : dépense du mois conservée")
+        c.check(orAccountReading.notes.first?.contains("$4,76 ce mois") == true, "OpenRouter : dépense du mois conservée")
 
         let orCreditsEmpty = """
         {"data":{"total_credits":10,"total_usage":12}}
         """.data(using: .utf8)!
         let orEmptyAccountReading = try! OpenRouterProvider.parse(orJSON, credits: orCreditsEmpty, now: Date())
-        c.equal(orEmptyAccountReading.primaryValue, "$0,00", "OpenRouter : crédit du compte épuisé affiché à zéro")
+        c.equal(orEmptyAccountReading.usedPercent, 100, "OpenRouter : crédit épuisé utilisé plafonné à 100 %")
+        c.equal(orEmptyAccountReading.remainingPercent, 0, "OpenRouter : crédit épuisé restant à 0 %")
+        c.equal(orEmptyAccountReading.headline, "$0,00 restants sur $10,00", "OpenRouter : crédit du compte épuisé affiché à zéro")
         c.equal(orEmptyAccountReading.limited, true, "OpenRouter : crédit du compte épuisé marqué limité")
         let orBadCredits = "pas du json".data(using: .utf8)!
         let orFallbackReading = try! OpenRouterProvider.parse(orJSON, credits: orBadCredits, now: Date())

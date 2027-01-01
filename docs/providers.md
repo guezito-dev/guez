@@ -26,7 +26,7 @@ The second wave (Claude Code, Codex, Gemini, Antigravity, Copilot CLI, Cursor CL
 
 - **Endpoints**: `GET https://openrouter.ai/api/v1/credits` for the remaining account credit (`total_credits - total_usage`), and `GET https://openrouter.ai/api/v1/key` for daily, weekly and monthly spend. Both use `Authorization: Bearer <key>`.
 - **Credentials**: API key (`sk-or-v1-...`).
-- **Display**: remaining account credit in dollars. If the credits endpoint is unavailable, guez falls back to the key limit and workspace budgets (day, week, month) when present.
+- **Display**: usage percentage of the account credit (`total_usage / total_credits`), with the remaining and used amounts in the subtitle, like RouterPlus Pass. If the credits endpoint is unavailable, guez falls back to the key limit and workspace budgets (day, week, month) when present.
 
 ### Grok Ultra
 
