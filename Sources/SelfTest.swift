@@ -595,6 +595,10 @@ enum SelfTest {
             visibleFrame: NSRect(x: 0, y: 0, width: 1920, height: 500)
         )
         c.equal(popoverShort.origin.y, 6, "popover borné en bas de l'écran")
+        let popoverActions = PopoverActions(openSettings: {}, openAccounts: {}, refresh: {}, quit: {})
+        let popoverController = PopoverPanelController(store: UsageStore(demo: true), actions: popoverActions)
+        c.check(popoverController.debugFittingFrameInvariant(),
+                "popover : la vue hôte garde la taille mesurée après recalcul")
 
         // MARK: Settings window centering
         let centeredFull = WindowPlacement.centered(

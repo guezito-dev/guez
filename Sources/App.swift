@@ -222,7 +222,17 @@ final class PopoverPanelController: NSObject, NSWindowDelegate {
         hosting.frame = NSRect(x: 0, y: 0, width: PopoverPlacement.width, height: 100)
         hosting.layoutSubtreeIfNeeded()
         let fitting = hosting.fittingSize
-        return CGSize(width: PopoverPlacement.width, height: max(120, ceil(fitting.height)))
+        let size = CGSize(width: PopoverPlacement.width, height: max(120, ceil(fitting.height)))
+        // Restore the hosting frame right away: resizeIfNeeded keeps the panel
+        // untouched when the height is unchanged, and leaving the view at the
+        // temporary 100 pt height produced the black band above the popover.
+        hosting.frame = NSRect(origin: .zero, size: size)
+        return size
+    }
+
+    func debugFittingFrameInvariant() -> Bool {
+        let size = fittingSize()
+        return abs(hosting.frame.width - size.width) < 0.5 && abs(hosting.frame.height - size.height) < 0.5
     }
 
     private func position() {
@@ -240,6 +250,7 @@ final class PopoverPanelController: NSObject, NSWindowDelegate {
             let frame = PopoverPlacement.frame(contentSize: size, buttonRect: anchorRect, visibleFrame: screen.visibleFrame)
             hosting.frame = NSRect(origin: .zero, size: size)
             panel.setFrame(frame, display: true)
+            hosting.frame = NSRect(origin: .zero, size: size)
         }
     }
 
